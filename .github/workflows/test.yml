@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "media/**", "LICENSE"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Tests
+        run: node --test
+      - name: The example logs pass their own check
+        run: |
+          node runlog.mjs check examples/small/runs.json --strict
+          node runlog.mjs check examples/portfolio/runs.json --strict

@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiments</title>
+<meta name="description" content="Experiments: 114 runs across 12 projects, each with a verdict.">
+<style>
+:root {
+  --bg: #fbfaf7; --text: #16161a; --muted: #62626b; --line: #dddbd3; --dim: #c9c7bf;
+  --good: #c8102e; --card: #f1efe9;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #131316; --text: #ecebe6; --muted: #9c9ba3; --line: #2c2c33; --dim: #45454e; --good: #ff5a6f; --card: #1c1c21; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main, footer { max-width: 68rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem); }
+a { color: inherit; text-underline-offset: .18em; }
+a:hover { color: var(--good); }
+:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.head { padding-top: clamp(2.5rem, 7vw, 5rem); }
+h1 { margin: 0; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; letter-spacing: -.02em; }
+.lede { max-width: 46rem; margin: 1rem 0 0; font-size: 1.15rem; color: var(--muted); }
+.counts { display: flex; flex-wrap: wrap; gap: 1rem clamp(2rem, 6vw, 4.5rem); margin: 2.2rem 0 0; }
+.counts dt { font-size: .85rem; color: var(--muted); }
+.counts dd { margin: 0; font-size: clamp(2.6rem, 7vw, 4.2rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.counts .n-dropped dd { color: var(--muted); text-decoration: line-through; text-decoration-thickness: .06em; }
+.counts .n-good dd { color: var(--good); }
+
+/* The wall: one row per project, one cell per run. */
+.wall { margin: 2.5rem 0 0; display: grid; gap: .55rem; }
+.lane { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .75rem; align-items: center; }
+.lane-name { font-size: .9rem; color: var(--muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane-cells { display: flex; flex-wrap: wrap; gap: 3px; }
+.c { width: 1.05rem; height: 1.05rem; border-radius: 2px; background: var(--dim); display: block; transition: opacity .15s, transform .15s; }
+.c[data-tone="good"] { background: var(--good); }
+.c[data-tone="dropped"] { background: transparent; box-shadow: inset 0 0 0 1px var(--dim); transform: translateY(.3rem); }
+.c:hover { outline: 2px solid var(--text); outline-offset: 1px; }
+.c.off, .lane.off .c { opacity: .18; }
+.lane.off .lane-name { opacity: .45; }
+@media (max-width: 40rem) { .lane { grid-template-columns: 1fr; gap: .2rem; } }
+
+.legend { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .3rem 2rem; color: var(--muted); font-size: .95rem; }
+.legend b { color: var(--text); }
+.legend li[data-tone="good"] b { color: var(--good); }
+
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 2.2rem; padding: .8rem 0; position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); z-index: 2; }
+.fbtn, select { font: inherit; font-size: .9rem; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .85rem; cursor: pointer; }
+.fbtn[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+select { margin-left: auto; border-radius: .5rem; }
+.fcount { margin: .8rem 0 0; color: var(--muted); font-size: .9rem; min-height: 1.4em; }
+
+.run-group { margin-top: 3rem; scroll-margin-top: 4.5rem; }
+.run-group h2 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.8rem); letter-spacing: -.01em; }
+.rg-meta { margin: .3rem 0 .6rem; color: var(--muted); }
+.runs { border-top: 1px solid var(--line); }
+.run { border-bottom: 1px solid var(--line); scroll-margin-top: 4.5rem; }
+.run summary { list-style: none; cursor: pointer; padding-block: .8rem; }
+.run summary::-webkit-details-marker { display: none; }
+.run-sum { display: grid; grid-template-columns: 4.2rem minmax(0, 1.4fr) minmax(0, 1fr) 7rem 1rem; gap: .25rem 1rem; align-items: baseline; }
+.run-sum::after { content: '+'; color: var(--muted); text-align: right; }
+.run[open] .run-sum::after { content: '\2212'; }
+.run-id { font-family: var(--mono); font-size: .85rem; color: var(--muted); }
+.run-title { font-weight: 550; }
+.run[data-tone="dropped"] .run-title { text-decoration: line-through; text-decoration-color: var(--muted); }
+.run-result { font-variant-numeric: tabular-nums; }
+.run-verdict { font-size: .9rem; color: var(--muted); }
+.run[data-tone="good"] .run-verdict { color: var(--good); font-weight: 650; }
+.run:target { background: var(--card); }
+.run-body { padding: 0 0 1.1rem 5.2rem; max-width: 52rem; }
+.run-body p { margin: 0; }
+.run-body p + p { margin-top: .5rem; }
+.run-setup, .run-date, .run-links { color: var(--muted); font-size: .95rem; }
+.lbl { font-weight: 600; }
+@media (max-width: 46rem) {
+  .run-sum { grid-template-columns: 3.8rem minmax(0, 1fr) 1rem; grid-template-areas: "id title mark" ". result result" ". verdict verdict"; }
+  .run-id { grid-area: id; } .run-title { grid-area: title; } .run-result { grid-area: result; } .run-verdict { grid-area: verdict; }
+  .run-sum::after { grid-area: mark; }
+  .run-body { padding-left: 0; }
+  select { margin-left: 0; }
+}
+
+footer { padding-block: 3rem 2.5rem; color: var(--muted); font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) { .c { transition: none; } }
+@media print { .filters, .fcount, .wall { display: none; } .run-body { display: block; } }
+</style>
+</head>
+<body>
+<main>
+<header class="head">
+<h1>Experiments</h1>
+<p class="lede">Every training run and experiment I logged, including the ones that failed. Each number was measured on the test set named in its run.</p>
+<dl class="counts"><div><dt>Runs logged</dt><dd>114</dd></div><div class="n-dropped"><dt>Killed</dt><dd>35</dd></div><div class="n-good"><dt>Shipped</dt><dd>26</dd></div></dl>
+</header>
+<figure class="wall" aria-label="One cell per run, one row per project">
+<div class="lane" data-project="frame-segmentation"><a class="lane-name" href="#g-frame-segmentation">Face blur</a><span class="lane-cells"><a class="c" href="#fs.01" data-tone="neutral" data-verdict="baseline" title="fs.01: The pipeline I inherited (Baseline)"><span class="sr">fs.01</span></a><a class="c" href="#fs.02" data-tone="neutral" data-verdict="replaced" title="fs.02: First supervised model (Replaced)"><span class="sr">fs.02</span></a><a class="c" href="#fs.03" data-tone="dropped" data-verdict="killed" title="fs.03: Balanced 1:1 fine-tune (Killed)"><span class="sr">fs.03</span></a><a class="c" href="#fs.04" data-tone="dropped" data-verdict="killed" title="fs.04: Tiling, first attempt (Killed)"><span class="sr">fs.04</span></a><a class="c" href="#fs.05" data-tone="neutral" data-verdict="replaced" title="fs.05: v2: one class plus hard negatives (Replaced)"><span class="sr">fs.05</span></a><a class="c" href="#fs.06" data-tone="neutral" data-verdict="finding" title="fs.06: Check on unseen 4K photos (Finding)"><span class="sr">fs.06</span></a><a class="c" href="#fs.07" data-tone="neutral" data-verdict="finding" title="fs.07: v3: splitting frames into two classes (Finding)"><span class="sr">fs.07</span></a><a class="c" href="#fs.08" data-tone="good" data-verdict="shipped" title="fs.08: v3 hard-negative mining (Shipped)"><span class="sr">fs.08</span></a><a class="c" href="#fs.09" data-tone="neutral" data-verdict="replaced" title="fs.09: v3 at 960 px (Replaced)"><span class="sr">fs.09</span></a><a class="c" href="#fs.10" data-tone="neutral" data-verdict="baseline" title="fs.10: v3 at 1792 px (Baseline)"><span class="sr">fs.10</span></a><a class="c" href="#fs.11" data-tone="good" data-verdict="shipped" title="fs.11: Max-privacy pipeline: frame + face + SAM + vote (Shipped)"><span class="sr">fs.11</span></a><a class="c" href="#fs.12" data-tone="good" data-verdict="shipped" title="fs.12: Rotation vote gate (Shipped)"><span class="sr">fs.12</span></a><a class="c" href="#fs.13" data-tone="dropped" data-verdict="killed" title="fs.13: v4a: precision retrain (Killed)"><span class="sr">fs.13</span></a><a class="c" href="#fs.14" data-tone="dropped" data-verdict="killed" title="fs.14: v4c, phase 1 (Killed)"><span class="sr">fs.14</span></a><a class="c" href="#fs.15" data-tone="dropped" data-verdict="killed" title="fs.15: v4c, phase 2 (Killed)"><span class="sr">fs.15</span></a><a class="c" href="#fs.16" data-tone="dropped" data-verdict="killed" title="fs.16: v4c, phase 3: the best v4 (Killed)"><span class="sr">fs.16</span></a><a class="c" href="#fs.17" data-tone="dropped" data-verdict="killed" title="fs.17: v4 warm-started from v3 (Killed)"><span class="sr">fs.17</span></a><a class="c" href="#fs.18" data-tone="dropped" data-verdict="killed" title="fs.18: v4 as a second opinion on v3 (Killed)"><span class="sr">fs.18</span></a><a class="c" href="#fs.19" data-tone="neutral" data-verdict="finding" title="fs.19: The check that ended v4 (Finding)"><span class="sr">fs.19</span></a><a class="c" href="#fs.20" data-tone="neutral" data-verdict="finding" title="fs.20: Flood, then decide (Finding)"><span class="sr">fs.20</span></a><a class="c" href="#fs.21" data-tone="neutral" data-verdict="notshipped" title="fs.21: Which classifier decides (Not shipped)"><span class="sr">fs.21</span></a><a class="c" href="#fs.22" data-tone="dropped" data-verdict="killed" title="fs.22: Reusing the face detector&#39;s backbone as the classifier (Killed)"><span class="sr">fs.22</span></a><a class="c" href="#fs.23" data-tone="good" data-verdict="shipped" title="fs.23: Off-the-shelf face detectors as a fallback (Shipped)"><span class="sr">fs.23</span></a><a class="c" href="#fs.24" data-tone="dropped" data-verdict="killed" title="fs.24: Tiling: the full negative result (Killed)"><span class="sr">fs.24</span></a><a class="c" href="#fs.25" data-tone="dropped" data-verdict="killed" title="fs.25: Full native resolution (Killed)"><span class="sr">fs.25</span></a><a class="c" href="#fs.26" data-tone="dropped" data-verdict="killed" title="fs.26: v5 at batch 2: the NaN (Killed)"><span class="sr">fs.26</span></a><a class="c" href="#fs.27" data-tone="neutral" data-verdict="tie" title="fs.27: v6: warm start, growing to 2048 px (Tie)"><span class="sr">fs.27</span></a><a class="c" href="#fs.28" data-tone="good" data-verdict="shipped" title="fs.28: v7: fresh start from COCO weights (Shipped)"><span class="sr">fs.28</span></a><a class="c" href="#fs.29" data-tone="dropped" data-verdict="killed" title="fs.29: v7 stage 2: the polish that hurt (Killed)"><span class="sr">fs.29</span></a><a class="c" href="#fs.30" data-tone="neutral" data-verdict="notshipped" title="fs.30: RF-DETR segmentation (Not shipped)"><span class="sr">fs.30</span></a><a class="c" href="#fs.31" data-tone="dropped" data-verdict="killed" title="fs.31: RF-DETR at 1792 px (Killed)"><span class="sr">fs.31</span></a><a class="c" href="#fs.32" data-tone="neutral" data-verdict="finding" title="fs.32: Do the models miss different frames? (Finding)"><span class="sr">fs.32</span></a><a class="c" href="#fs.33" data-tone="neutral" data-verdict="notshipped" title="fs.33: Fusion with cross-checking (Not shipped)"><span class="sr">fs.33</span></a><a class="c" href="#fs.34" data-tone="neutral" data-verdict="finding" title="fs.34: Test-time augmentation (Finding)"><span class="sr">fs.34</span></a><a class="c" href="#fs.35" data-tone="neutral" data-verdict="finding" title="fs.35: Auditing the test labels (Finding)"><span class="sr">fs.35</span></a><a class="c" href="#fs.36" data-tone="dropped" data-verdict="killed" title="fs.36: The &#39;zero effect&#39; that was a bug (Killed)"><span class="sr">fs.36</span></a><a class="c" href="#fs.37" data-tone="good" data-verdict="shipped" title="fs.37: ONNX export check (Shipped)"><span class="sr">fs.37</span></a></span></div>
+<div class="lane" data-project="licence-plates"><a class="lane-name" href="#g-licence-plates">Licence plates</a><span class="lane-cells"><a class="c" href="#lp.01" data-tone="neutral" data-verdict="baseline" title="lp.01: The detector as deployed (Baseline)"><span class="sr">lp.01</span></a><a class="c" href="#lp.02" data-tone="neutral" data-verdict="finding" title="lp.02: The same detector at 1792 px (Finding)"><span class="sr">lp.02</span></a><a class="c" href="#lp.03" data-tone="neutral" data-verdict="tie" title="lp.03: YOLO11m segmentation (Tie)"><span class="sr">lp.03</span></a><a class="c" href="#lp.04" data-tone="neutral" data-verdict="tie" title="lp.04: Segmentation plus a vehicle gate (Tie)"><span class="sr">lp.04</span></a><a class="c" href="#lp.05" data-tone="good" data-verdict="shipped" title="lp.05: Four corners per plate (Shipped)"><span class="sr">lp.05</span></a><a class="c" href="#lp.06" data-tone="good" data-verdict="shipped" title="lp.06: Growing the blur region (Shipped)"><span class="sr">lp.06</span></a><a class="c" href="#lp.07" data-tone="dropped" data-verdict="killed" title="lp.07: Mask ratio 4 (Killed)"><span class="sr">lp.07</span></a><a class="c" href="#lp.08" data-tone="neutral" data-verdict="finding" title="lp.08: Leakage scan with CLIP (Finding)"><span class="sr">lp.08</span></a><a class="c" href="#lp.09" data-tone="neutral" data-verdict="finding" title="lp.09: The test labels moved five times (Finding)"><span class="sr">lp.09</span></a><a class="c" href="#lp.10" data-tone="dropped" data-verdict="killed" title="lp.10: Fusing several models (Killed)"><span class="sr">lp.10</span></a><a class="c" href="#lp.11" data-tone="dropped" data-verdict="killed" title="lp.11: Cropping each vehicle first (Killed)"><span class="sr">lp.11</span></a><a class="c" href="#lp.12" data-tone="dropped" data-verdict="killed" title="lp.12: Higher resolution, tiling and contrast equalisation (Killed)"><span class="sr">lp.12</span></a><a class="c" href="#lp.13" data-tone="dropped" data-verdict="killed" title="lp.13: A larger validation set (Killed)"><span class="sr">lp.13</span></a><a class="c" href="#lp.14" data-tone="neutral" data-verdict="baseline" title="lp.14: Zero-shot baseline: a vision-language model plus SAM (Baseline)"><span class="sr">lp.14</span></a></span></div>
+<div class="lane" data-project="click-to-detect"><a class="lane-name" href="#g-click-to-detect">Click-to-detect</a><span class="lane-cells"><a class="c" href="#cd.01" data-tone="neutral" data-verdict="finding" title="cd.01: Judging on detection F1 (Finding)"><span class="sr">cd.01</span></a><a class="c" href="#cd.02" data-tone="neutral" data-verdict="finding" title="cd.02: How many clicks (Finding)"><span class="sr">cd.02</span></a><a class="c" href="#cd.03" data-tone="dropped" data-verdict="killed" title="cd.03: Compressing the feature cache with PCA (Killed)"><span class="sr">cd.03</span></a><a class="c" href="#cd.04" data-tone="neutral" data-verdict="finding" title="cd.04: The accurate engine at 4× on Poa (Finding)"><span class="sr">cd.04</span></a><a class="c" href="#cd.05" data-tone="neutral" data-verdict="finding" title="cd.05: 3 clicks with CNN features against 100 with classical features (Finding)"><span class="sr">cd.05</span></a><a class="c" href="#cd.06" data-tone="neutral" data-verdict="finding" title="cd.06: GPU execution provider (Finding)"><span class="sr">cd.06</span></a><a class="c" href="#cd.07" data-tone="good" data-verdict="shipped" title="cd.07: Dense engine backbone (Shipped)"><span class="sr">cd.07</span></a><a class="c" href="#cd.08" data-tone="neutral" data-verdict="finding" title="cd.08: Would a better backbone help? (Finding)"><span class="sr">cd.08</span></a><a class="c" href="#cd.09" data-tone="neutral" data-verdict="finding" title="cd.09: The stride rule (Finding)"><span class="sr">cd.09</span></a></span></div>
+<div class="lane" data-project="fill-level"><a class="lane-name" href="#g-fill-level">Bin fill level</a><span class="lane-cells"><a class="c" href="#fl.01" data-tone="dropped" data-verdict="killed" title="fl.01: Depth relative to the top of the bin (Killed)"><span class="sr">fl.01</span></a><a class="c" href="#fl.02" data-tone="dropped" data-verdict="killed" title="fl.02: Subtracting a reference image of the empty bin (Killed)"><span class="sr">fl.02</span></a><a class="c" href="#fl.03" data-tone="dropped" data-verdict="killed" title="fl.03: Separate preprocessing for night frames (Killed)"><span class="sr">fl.03</span></a><a class="c" href="#fl.04" data-tone="neutral" data-verdict="baseline" title="fl.04: Letterbox only (Baseline)"><span class="sr">fl.04</span></a><a class="c" href="#fl.05" data-tone="good" data-verdict="shipped" title="fl.05: Smaller depth map, different regressor (Shipped)"><span class="sr">fl.05</span></a><a class="c" href="#fl.06" data-tone="neutral" data-verdict="finding" title="fl.06: Scoring the file the pipeline writes (Finding)"><span class="sr">fl.06</span></a><a class="c" href="#fl.07" data-tone="neutral" data-verdict="finding" title="fl.07: Smoothing over time (Finding)"><span class="sr">fl.07</span></a><a class="c" href="#fl.08" data-tone="neutral" data-verdict="notshipped" title="fl.08: Calibrating against labelled neighbours (Not shipped)"><span class="sr">fl.08</span></a><a class="c" href="#fl.09" data-tone="neutral" data-verdict="notshipped" title="fl.09: The best number, removed (Not shipped)"><span class="sr">fl.09</span></a><a class="c" href="#fl.10" data-tone="neutral" data-verdict="finding" title="fl.10: A lock around the shared GPU (Finding)"><span class="sr">fl.10</span></a><a class="c" href="#fl.11" data-tone="neutral" data-verdict="finding" title="fl.11: Grouped cross-validation, image only (Finding)"><span class="sr">fl.11</span></a><a class="c" href="#fl.12" data-tone="dropped" data-verdict="killed" title="fl.12: Marigold V2 against Depth Anything V3 (Killed)"><span class="sr">fl.12</span></a><a class="c" href="#fl.13" data-tone="dropped" data-verdict="killed" title="fl.13: Adding Marigold&#39;s depth or edges to DA3 (Killed)"><span class="sr">fl.13</span></a><a class="c" href="#fl.14" data-tone="neutral" data-verdict="finding" title="fl.14: Does 8-bit depth lose anything? (Finding)"><span class="sr">fl.14</span></a><a class="c" href="#fl.15" data-tone="neutral" data-verdict="finding" title="fl.15: XGBoost against HistGradientBoosting (Finding)"><span class="sr">fl.15</span></a><a class="c" href="#fl.16" data-tone="neutral" data-verdict="finding" title="fl.16: Reproducing the result on another machine (Finding)"><span class="sr">fl.16</span></a></span></div>
+<div class="lane" data-project="keypoints"><a class="lane-name" href="#g-keypoints">Bin corners</a><span class="lane-cells"><a class="c" href="#kp.01" data-tone="dropped" data-verdict="killed" title="kp.01: Flip augmentation with no swap indices (Killed)"><span class="sr">kp.01</span></a><a class="c" href="#kp.02" data-tone="dropped" data-verdict="killed" title="kp.02: Matching the aspect ratio at 896 × 504 (Killed)"><span class="sr">kp.02</span></a><a class="c" href="#kp.03" data-tone="neutral" data-verdict="finding" title="kp.03: 1024 × 576 input (Finding)"><span class="sr">kp.03</span></a><a class="c" href="#kp.04" data-tone="neutral" data-verdict="finding" title="kp.04: Input-size sweep (Finding)"><span class="sr">kp.04</span></a><a class="c" href="#kp.05" data-tone="dropped" data-verdict="killed" title="kp.05: CoarseDropout on a small synthetic set (Killed)"><span class="sr">kp.05</span></a><a class="c" href="#kp.06" data-tone="good" data-verdict="shipped" title="kp.06: A fixed tree of augmentations (Shipped)"><span class="sr">kp.06</span></a><a class="c" href="#kp.07" data-tone="dropped" data-verdict="killed" title="kp.07: RandomHalfBody: an augmentation that never ran (Killed)"><span class="sr">kp.07</span></a><a class="c" href="#kp.08" data-tone="neutral" data-verdict="finding" title="kp.08: April model on a new camera (Finding)"><span class="sr">kp.08</span></a><a class="c" href="#kp.09" data-tone="neutral" data-verdict="finding" title="kp.09: Fine-tune on the new camera (Finding)"><span class="sr">kp.09</span></a></span></div>
+<div class="lane" data-project="annotation"><a class="lane-name" href="#g-annotation">Annotation</a><span class="lane-cells"><a class="c" href="#an.01" data-tone="good" data-verdict="shipped" title="an.01: Counting larvae without calling the model per larva (Shipped)"><span class="sr">an.01</span></a><a class="c" href="#an.02" data-tone="good" data-verdict="shipped" title="an.02: Cache the model pass, then filter (Shipped)"><span class="sr">an.02</span></a><a class="c" href="#an.03" data-tone="good" data-verdict="shipped" title="an.03: Person anchoring and a skin-tone gate (Shipped)"><span class="sr">an.03</span></a><a class="c" href="#an.04" data-tone="good" data-verdict="shipped" title="an.04: Shrinking the dish outline inward (Shipped)"><span class="sr">an.04</span></a></span></div>
+<div class="lane" data-project="car-health"><a class="lane-name" href="#g-car-health">Vehicle health</a><span class="lane-cells"><a class="c" href="#ch.01" data-tone="neutral" data-verdict="replaced" title="ch.01: Thesis: damage model (Replaced)"><span class="sr">ch.01</span></a><a class="c" href="#ch.02" data-tone="neutral" data-verdict="replaced" title="ch.02: Thesis: parts model (Replaced)"><span class="sr">ch.02</span></a><a class="c" href="#ch.03" data-tone="neutral" data-verdict="replaced" title="ch.03: Thesis: assigning damage to parts and scoring (Replaced)"><span class="sr">ch.03</span></a><a class="c" href="#ch.04" data-tone="neutral" data-verdict="replaced" title="ch.04: Rebuild: damage model v1 (Replaced)"><span class="sr">ch.04</span></a><a class="c" href="#ch.05" data-tone="good" data-verdict="shipped" title="ch.05: Rebuild: damage model v2 (Shipped)"><span class="sr">ch.05</span></a><a class="c" href="#ch.06" data-tone="good" data-verdict="shipped" title="ch.06: Rebuild: parts model (Shipped)"><span class="sr">ch.06</span></a><a class="c" href="#ch.07" data-tone="dropped" data-verdict="killed" title="ch.07: A run focused on cracks (Killed)"><span class="sr">ch.07</span></a></span></div>
+<div class="lane" data-project="proposal-detector"><a class="lane-name" href="#g-proposal-detector">Proposal detector</a><span class="lane-cells"><a class="c" href="#pd.01" data-tone="dropped" data-verdict="killed" title="pd.01: ShuffleNetV2 features with a ridge classifier (Killed)"><span class="sr">pd.01</span></a><a class="c" href="#pd.02" data-tone="dropped" data-verdict="killed" title="pd.02: DINOv3 ViT-S descriptors (Killed)"><span class="sr">pd.02</span></a><a class="c" href="#pd.03" data-tone="dropped" data-verdict="killed" title="pd.03: OWLv2 (Killed)"><span class="sr">pd.03</span></a><a class="c" href="#pd.04" data-tone="dropped" data-verdict="killed" title="pd.04: SAM2 box to mask (Killed)"><span class="sr">pd.04</span></a><a class="c" href="#pd.05" data-tone="neutral" data-verdict="finding" title="pd.05: Choosing the proposer (Finding)"><span class="sr">pd.05</span></a><a class="c" href="#pd.06" data-tone="neutral" data-verdict="notshipped" title="pd.06: Sealed evaluation (Not shipped)"><span class="sr">pd.06</span></a></span></div>
+<div class="lane" data-project="seedling-count"><a class="lane-name" href="#g-seedling-count">Seedling count</a><span class="lane-cells"><a class="c" href="#sc.01" data-tone="good" data-verdict="shipped" title="sc.01: Vegetation index and watershed (Shipped)"><span class="sr">sc.01</span></a></span></div>
+<div class="lane" data-project="rag-agent"><a class="lane-name" href="#g-rag-agent">Local RAG assistant</a><span class="lane-cells"><a class="c" href="#rg.01" data-tone="good" data-verdict="shipped" title="rg.01: Router with two modes (Shipped)"><span class="sr">rg.01</span></a><a class="c" href="#rg.02" data-tone="good" data-verdict="shipped" title="rg.02: Fail at startup (Shipped)"><span class="sr">rg.02</span></a><a class="c" href="#rg.03" data-tone="good" data-verdict="shipped" title="rg.03: Circuit breaker on the search backend (Shipped)"><span class="sr">rg.03</span></a><a class="c" href="#rg.04" data-tone="good" data-verdict="shipped" title="rg.04: Everything local (Shipped)"><span class="sr">rg.04</span></a></span></div>
+<div class="lane" data-project="automation"><a class="lane-name" href="#g-automation">Automation</a><span class="lane-cells"><a class="c" href="#au.01" data-tone="good" data-verdict="shipped" title="au.01: Skipping the SEO branch (Shipped)"><span class="sr">au.01</span></a><a class="c" href="#au.02" data-tone="good" data-verdict="shipped" title="au.02: Keyword filter that never returns empty (Shipped)"><span class="sr">au.02</span></a><a class="c" href="#au.03" data-tone="neutral" data-verdict="finding" title="au.03: The systemd restart loop (Finding)"><span class="sr">au.03</span></a><a class="c" href="#au.04" data-tone="good" data-verdict="shipped" title="au.04: Three n8n workflows to ten Python modules (Shipped)"><span class="sr">au.04</span></a><a class="c" href="#au.05" data-tone="good" data-verdict="shipped" title="au.05: Validation that can be retried safely (Shipped)"><span class="sr">au.05</span></a></span></div>
+<div class="lane" data-project="lambda-detector"><a class="lane-name" href="#g-lambda-detector">Lambda detector</a><span class="lane-cells"><a class="c" href="#ov.01" data-tone="neutral" data-verdict="finding" title="ov.01: Base against large OWLv2 on CPU (Finding)"><span class="sr">ov.01</span></a><a class="c" href="#ov.02" data-tone="neutral" data-verdict="finding" title="ov.02: Why the large model was so slow (Finding)"><span class="sr">ov.02</span></a></span></div>
+</figure>
+<ul class="legend">
+<li data-tone="good"><b>Shipped:</b> in production or delivered.</li>
+<li data-tone="dropped"><b>Killed:</b> tried and dropped.</li>
+<li data-tone="neutral"><b>Finding:</b> something I measured or learned, with no model to ship.</li>
+<li data-tone="neutral"><b>Not shipped:</b> a result I kept out of production.</li>
+<li data-tone="neutral"><b>Replaced:</b> worked, then a later run took its place.</li>
+<li data-tone="neutral"><b>Baseline:</b> a reference point to compare against.</li>
+<li data-tone="neutral"><b>Tie:</b> no clear difference from the alternative.</li>
+</ul>
+<div class="filters" role="group" aria-label="Filter the log"><button class="fbtn" type="button" data-f="all" aria-pressed="true">All 114</button><button class="fbtn" type="button" data-f="shipped" aria-pressed="false">Shipped 26</button><button class="fbtn" type="button" data-f="killed" aria-pressed="false">Killed 35</button><button class="fbtn" type="button" data-f="finding" aria-pressed="false">Finding 32</button><button class="fbtn" type="button" data-f="notshipped" aria-pressed="false">Not shipped 6</button><button class="fbtn" type="button" data-f="replaced" aria-pressed="false">Replaced 7</button><button class="fbtn" type="button" data-f="baseline" aria-pressed="false">Baseline 5</button><button class="fbtn" type="button" data-f="tie" aria-pressed="false">Tie 3</button><label class="sr" for="fproj">Project</label><select id="fproj"><option value="all">All projects</option><option value="frame-segmentation">Face blur (37)</option><option value="licence-plates">Licence plates (14)</option><option value="click-to-detect">Click-to-detect (9)</option><option value="fill-level">Bin fill level (16)</option><option value="keypoints">Bin corners (9)</option><option value="annotation">Annotation (4)</option><option value="car-health">Vehicle health (7)</option><option value="proposal-detector">Proposal detector (6)</option><option value="seedling-count">Seedling count (1)</option><option value="rag-agent">Local RAG assistant (4)</option><option value="automation">Automation (5)</option><option value="lambda-detector">Lambda detector (2)</option></select></div>
+<p class="fcount" aria-live="polite"></p>
+<div data-runs>
+<section class="run-group" data-project="frame-segmentation" id="g-frame-segmentation">
+<h2>Face blur</h2>
+<p class="rg-meta">37 runs, 15 dropped. Blurring family photos in property listings. <a href="https://mugheesulhaq.online/work/frame-segmentation.html">Read more<span class="sr"> about Face blur</span></a></p>
+<div class="runs">
+<details class="run" id="fs.01" data-verdict="baseline" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.01</span><span class="run-title">The pipeline I inherited</span><span class="run-result">Frame F1 49.8</span><span class="run-verdict">Baseline</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8-face + YOLOe + SAM, zero-shot, 3 rotations, about 30 s per image</p><p>It scored 85.6 F1 when I measured faces and 53.9 when I measured frames on the client&#39;s 25 images. The masks were face-shaped blobs, so a metric that only asked whether a face was covered hid the problem. On my 225-image test set it scored 49.8.</p></div>
+</details>
+<details class="run" id="fs.02" data-verdict="replaced" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.02</span><span class="run-title">First supervised model</span><span class="run-result">Instance F1 53.2</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11s-seg, one class, 5,000 images, 960 px, conf 0.30</p><p>Precision 53.4 and recall 53.0. It found a frame in 80% of the images that had one, but it also fired on 32% of the images with no frame at all. The brief asked for 95%, so this was a starting point.</p></div>
+</details>
+<details class="run" id="fs.03" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.03</span><span class="run-title">Balanced 1:1 fine-tune</span><span class="run-result">Fired on 90.3% of empty images</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 2,898 training images, one negative per positive</p><p>Training on one negative per positive made false alarms worse. At conf 0.20 precision fell to 15.0, and the model fired on 90% of the images with no frame in them.</p></div>
+</details>
+<details class="run" id="fs.04" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.04</span><span class="run-title">Tiling, first attempt</span><span class="run-result">Precision 24.5</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> SAHI sliced inference, conf 0.30</p><p>Slicing the photo into tiles gave the model far more things to be wrong about. It fired on 81% of empty images. This was the first of three tiling attempts, and all three lost.</p></div>
+</details>
+<details class="run" id="fs.05" data-verdict="replaced" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.05</span><span class="run-title">v2: one class plus hard negatives</span><span class="run-result">Frame F1 65.5 (P 54.5, R 82.2)</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11m-seg, 981 mined hard negatives, 1792 px</p><p>Against the zero-shot detector it found 201 more true frames, and recall went from 17.9% to 84.4%. Its polygons were convex frame shapes where the old ones were blobs (convexity 0.40 to 1.00). Precision was still too low.</p></div>
+</details>
+<details class="run" id="fs.06" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.06</span><span class="run-title">Check on unseen 4K photos</span><span class="run-result">Recall 86.9%</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 573 held-out images the model never trained on</p><p>Recall on 573 photos from outside the training sources was 86.9%, against 88.6% on the client&#39;s test set. The gap was small, so the model generalised beyond its training sources.</p></div>
+</details>
+<details class="run" id="fs.07" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.07</span><span class="run-title">v3: splitting frames into two classes</span><span class="run-result">Precision 64% → 86% at equal recall</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> frame_with_face and frame_without_face, 3,504 images, 11,465 polygons</p><p>Most false positives were real frames that had no face in them. Giving those their own class let the model tell them apart: precision rose from 64% to 86% with recall held equal.</p></div>
+</details>
+<details class="run" id="fs.08" data-verdict="shipped" data-project="frame-segmentation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fs.08</span><span class="run-title">v3 hard-negative mining</span><span class="run-result">1,322 hard negatives mined</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Stage 1 run over about 5,495 no-frame images; every detection above 0.20 kept</p><p>I ran the stage-1 model on photos with no frames and kept everything it fired on as training negatives. The fine-tune stopped early at epoch 32 with its best weights at epoch 2. On the real test set it added 8 true frames and 2.7 points of recall.</p></div>
+</details>
+<details class="run" id="fs.09" data-verdict="replaced" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.09</span><span class="run-title">v3 at 960 px</span><span class="run-result">F1 77.0 (P 79.7, R 74.6)</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 960 px, conf 0.35, 225-image test, original labels</p><p>The resolution the model was trained at. It covered 81.3% of faces. Running the same weights at a higher resolution beat it (see <a href="#fs.10">fs.10</a>).</p></div>
+</details>
+<details class="run" id="fs.10" data-verdict="baseline" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.10</span><span class="run-title">v3 at 1792 px</span><span class="run-result">F1 78.5 (P 77.7, R 79.3)</span><span class="run-verdict">Baseline</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 1792 px, conf 0.35, 225-image test, original labels</p><p>A sweep over input size: 960 gave 77.0, 1280 78.1, 1536 78.0, 1792 78.5, 2048 78.1, 2560 76.7. An older deck quoted 77.0 and my reports quoted 78.5. Both were right, for different resolutions, which is why I now always state the input size.</p></div>
+</details>
+<details class="run" id="fs.11" data-verdict="shipped" data-project="frame-segmentation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fs.11</span><span class="run-title">Max-privacy pipeline: frame + face + SAM + vote</span><span class="run-result">Face F1 91.2 (P 85.0, R 98.3)</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Frame v3 plus a two-class face detector, 3 rotations, agreement gate</p><p>For listings where a missed face is worse than an extra blur. It missed 5 faces out of 299 on the client&#39;s 25 images. On the frame metric it lost to the frame model alone, 72.6 to 76.4: two more face-frames found for 22 extra false blurs.</p></div>
+</details>
+<details class="run" id="fs.12" data-verdict="shipped" data-project="frame-segmentation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fs.12</span><span class="run-title">Rotation vote gate</span><span class="run-result">False positives 70 → 52</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Keep a detection only if 2 of 3 rotations agree, vote IoU 0.30</p><p>Requiring two of three rotated passes to agree removed 26% of false positives and cost 2 faces of recall. It stayed in the max-privacy pipeline.</p></div>
+</details>
+<details class="run" id="fs.13" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.13</span><span class="run-title">v4a: precision retrain</span><span class="run-result">F1 9.1</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> COCO init, 9,000 images, 150 epochs planned, 1792 px</p><p>Recall collapsed to 4.8% at precision 95.0. The mask head overfit: validation loss diverged from epoch 26, the run hit NaN at epoch 43 and died at 45. Background images made up 61% of the training set.</p></div>
+</details>
+<details class="run" id="fs.14" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.14</span><span class="run-title">v4c, phase 1</span><span class="run-result">F1 60.4 (P 91.8, R 45.0)</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> COCO init, 9,000 images plus 30% background, lr 0.002</p><p>Cutting the background share fixed the collapse and kept precision high, but recall at conf 0.35 was 45%. A model that misses more than half the frames is no use for privacy.</p></div>
+</details>
+<details class="run" id="fs.15" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.15</span><span class="run-title">v4c, phase 2</span><span class="run-result">F1 65.0, recall 51.0</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Warm start from phase 1, 90 epochs, lr 0.0005</p><p>Longer training at a lower rate bought 6 points of recall. Still far below v3.</p></div>
+</details>
+<details class="run" id="fs.16" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.16</span><span class="run-title">v4c, phase 3: the best v4</span><span class="run-result">F1 75.2 at conf 0.20</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> COCO init, 60 epochs, batch 4, lr 0.0001</p><p>The best of five v4 variants, and still 3.3 points below v3. After five retrains aimed at precision, none had beaten the model I started with.</p></div>
+</details>
+<details class="run" id="fs.17" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.17</span><span class="run-title">v4 warm-started from v3</span><span class="run-result">F1 72.0</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 60 epochs planned, 21 run</p><p>I started from v3&#39;s own weights. The best checkpoint was epoch 1: every later epoch made the model worse, so I stopped at 21.</p></div>
+</details>
+<details class="run" id="fs.18" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.18</span><span class="run-title">v4 as a second opinion on v3</span><span class="run-result">F1 73.6</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> v4 verifies each v3 detection</p><p>Using v4 to confirm v3&#39;s detections scored below v3 alone. The two models make the same mistakes, so the second one adds no information.</p></div>
+</details>
+<details class="run" id="fs.19" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.19</span><span class="run-title">The check that ended v4</span><span class="run-result">F1 72.4 (P 88.8, R 61.1)</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> v3 with its confidence threshold raised to 0.72</p><p>Raising one threshold on v3 gave slightly better numbers than v4c&#39;s high-precision operating point. v3 can also reach 85.9% recall, and v4c cannot pass 78.3% at any threshold. Five retrains had reproduced a slider I already had.</p></div>
+</details>
+<details class="run" id="fs.20" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.20</span><span class="run-title">Flood, then decide</span><span class="run-result">Flood recall 94.6%</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> v3 run class-agnostic at conf 0.01, then a classifier on each crop</p><p>At a very low threshold v3 finds 94.6% of face-frames and covers 97.6% of faces. That set an upper bound for a two-step design: find every frame, then decide which ones hold a face.</p></div>
+</details>
+<details class="run" id="fs.21" data-verdict="notshipped" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.21</span><span class="run-title">Which classifier decides</span><span class="run-result">Cascade F1 81.0</span><span class="run-verdict">Not shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 9,000 crops, split by image</p><p>EfficientNet-B0 gave 78.1, CLIP 79.6, a DINOv2-L linear probe 81.0. Stacking two gave 80.4 and stacking three was worse than DINOv2 alone. This stayed an experiment; the single model shipped.</p></div>
+</details>
+<details class="run" id="fs.22" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.22</span><span class="run-title">Reusing the face detector&#39;s backbone as the classifier</span><span class="run-result">About 60% accuracy</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8m detection backbone plus a classification head</p><p>At 256 px input the backbone&#39;s feature map is 8 × 8, too coarse to tell whether a small frame holds a face.</p></div>
+</details>
+<details class="run" id="fs.23" data-verdict="shipped" data-project="frame-segmentation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fs.23</span><span class="run-title">Off-the-shelf face detectors as a fallback</span><span class="run-result">Face recall 54%, 68%, 85%</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 225 images, conf 0.10</p><p>SCRFD found 54% of the faces in framed photos, RetinaFace 68%, and a fine-tuned YOLO face model 85%. The fine-tuned one became the fallback.</p></div>
+</details>
+<details class="run" id="fs.24" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.24</span><span class="run-title">Tiling: the full negative result</span><span class="run-result">F1 82.8 → 76.7</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 7 strategies, native and sliced, 20% overlap, greedy merge</p><p>I gave tiling a proper test with seven strategies. Standard SAHI dropped F1 from 82.8 to 76.7 and recall from 80.9 to 71.7. A 2 × 2 grid with no overlap scored 76.9. Every tiled variant was worse than one pass over the whole image.</p></div>
+</details>
+<details class="run" id="fs.25" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.25</span><span class="run-title">Full native resolution</span><span class="run-result">F1 80.2</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> No resize, capped at 4992 px</p><p>Running at the photo&#39;s own resolution cut false positives from 125 to 114 and cut recall from 80.9 to 75.8. A net loss.</p></div>
+</details>
+<details class="run" id="fs.26" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.26</span><span class="run-title">v5 at batch 2: the NaN</span><span class="run-result">Val mAP50 0.402, then NaN</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 1792 px, batch 2, torch 2.10</p><p>Validation peaked at epoch 2, class loss climbed from 1.7 to 3.0, and the run hit NaN at epoch 9 and left a corrupted checkpoint. Dropping to 1536 px and doubling the batch fixed it.</p></div>
+</details>
+<details class="run" id="fs.27" data-verdict="tie" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.27</span><span class="run-title">v6: warm start, growing to 2048 px</span><span class="run-result">F1 78.2 (original labels), 80.9 (corrected)</span><span class="run-verdict">Tie</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Init from v3, renewed 4K labels only, 1,720 images</p><p>It matched v3 on the original labels and beat it slightly on the corrected ones, after four out-of-memory crashes. A tie with v3, so it did not replace it.</p></div>
+</details>
+<details class="run" id="fs.28" data-verdict="shipped" data-project="frame-segmentation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fs.28</span><span class="run-title">v7: fresh start from COCO weights</span><span class="run-result">F1 81.2 (original labels), 82.8 (corrected)</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11m-seg, 3,532 images, 1792 px, lr 0.001</p><p>Precision 79.9 and recall 82.6 on the original labels. An earlier attempt at lr 0.002 went NaN. Each epoch took about 8.5 minutes. This is the model in production.</p></div>
+</details>
+<details class="run" id="fs.29" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.29</span><span class="run-title">v7 stage 2: the polish that hurt</span><span class="run-result">F1 80.7</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 30 more epochs at lr 0.0002</p><p>A final low-rate fine-tune. Recall dropped from 82.6 to 80.7, so I shipped the stage-1 checkpoint.</p></div>
+</details>
+<details class="run" id="fs.30" data-verdict="notshipped" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.30</span><span class="run-title">RF-DETR segmentation</span><span class="run-result">F1 83.8 at conf 0.50 (original labels)</span><span class="run-verdict">Not shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> RF-DETR-Seg Large, 1344 px, effective batch 16, gradient checkpointing</p><p>I had rejected this architecture earlier and was wrong. On small frames its mask AP was 28.4 against 18.8 for a YOLO11-XL, and it reached its best weights at epoch 5. It scored higher than v7 and stayed a research result: v7 is what runs in production.</p></div>
+</details>
+<details class="run" id="fs.31" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.31</span><span class="run-title">RF-DETR at 1792 px</span><span class="run-result">Seg mAP 0.447 at epoch 62</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Batch 1</p><p>The 1344 px run had reached 0.699 by epoch 5. At 1792 with batch 1 it was still at 0.447 after 62 epochs.</p></div>
+</details>
+<details class="run" id="fs.32" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.32</span><span class="run-title">Do the models miss different frames?</span><span class="run-result">Union recall 92.4% vs 86.4%</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> RF-DETR at 0.40, v3 at 0.35, v7 at 0.30</p><p>v3 and v7 together catch 48 frames that RF-DETR misses. If a perfect judge picked the right detections, the three models combined would reach 92.4% recall against 86.4% for RF-DETR alone. That made fusion worth trying.</p></div>
+</details>
+<details class="run" id="fs.33" data-verdict="notshipped" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.33</span><span class="run-title">Fusion with cross-checking</span><span class="run-result">F1 84.7 (corrected labels)</span><span class="run-verdict">Not shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 27 fusion rules swept on CPU from cached predictions</p><p>The winning rule keeps RF-DETR&#39;s confident detections, plus borderline ones that a different model confirms. At the same recall it adds about 4 points of precision over RF-DETR alone. It runs three models, and it has not gone to production.</p></div>
+</details>
+<details class="run" id="fs.34" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.34</span><span class="run-title">Test-time augmentation</span><span class="run-result">F1 79.7 with ±10° rotation (+1.2)</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 6 variants</p><p>Rotating by ±10° and keeping agreed detections added 1.2 points. Multi-scale lost 1.4. The rotation version costs about four times the inference time, so I left it out for now.</p></div>
+</details>
+<details class="run" id="fs.35" data-verdict="finding" data-project="frame-segmentation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fs.35</span><span class="run-title">Auditing the test labels</span><span class="run-result">794 → 860 labelled frames</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 225-image test set</p><p>About 66 of the model&#39;s &#39;false positives&#39; were framed drawings, paintings and pets that show a face and had not been labelled. After relabelling, v7&#39;s false positives fell from 165 to 125 and v3&#39;s from 181 to 143.</p></div>
+</details>
+<details class="run" id="fs.36" data-verdict="killed" data-project="frame-segmentation" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fs.36</span><span class="run-title">The &#39;zero effect&#39; that was a bug</span><span class="run-result">Byte-identical output on 25 images</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Ultralytics 8.4.21, YOLOe stage</p><p>Adding the YOLOe stage changed nothing at all, which was suspicious. The stage had never run: a bare except swallowed a crash caused by the wrong predictor class. I found three bugs. With them fixed, the stage added at most 2 frames, so I removed it.</p></div>
+</details>
+<details class="run" id="fs.37" data-verdict="shipped" data-project="frame-segmentation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fs.37</span><span class="run-title">ONNX export check</span><span class="run-result">Max difference 1.15e-2 (detections), 6.9e-5 (mask prototypes)</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> v7 PyTorch against ONNX on the same inputs</p><p>Before delivery I compared the exported model&#39;s raw outputs with PyTorch&#39;s. Correlation was 1.0000. The file is 90 MB and runs at 1792 px.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="licence-plates" id="g-licence-plates">
+<h2>Licence plates</h2>
+<p class="rg-meta">14 runs, 5 dropped. Blurring licence plates in property photos. <a href="https://mugheesulhaq.online/work/licence-plates.html">Read more<span class="sr"> about Licence plates</span></a></p>
+<div class="runs">
+<details class="run" id="lp.01" data-verdict="baseline" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.01</span><span class="run-title">The detector as deployed</span><span class="run-result">F1 0.735, 39 plates missed</span><span class="run-verdict">Baseline</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8m at 640 px (no imgsz argument), 82 test images, 114 plates</p><p>Precision 0.833, recall 0.658. It was deployed without an input-size argument, so it ran at 640 pixels and the median plate shrank to about 19 pixels.</p></div>
+</details>
+<details class="run" id="lp.02" data-verdict="finding" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.02</span><span class="run-title">The same detector at 1792 px</span><span class="run-result">F1 0.955, 8 plates missed</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Same weights, input size 1792</p><p>Precision 0.981, recall 0.930. Changing one argument, with no training, recovered 31 of the 39 missed plates. This was the largest single gain in the project.</p></div>
+</details>
+<details class="run" id="lp.03" data-verdict="tie" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.03</span><span class="run-title">YOLO11m segmentation</span><span class="run-result">F1 0.964, 7 plates missed</span><span class="run-verdict">Tie</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11m-seg at 1792 px</p><p>Precision 0.991, recall 0.939. Three more misses than the corner model (<a href="#lp.05">lp.05</a>), which is inside the ±4 point interval at this sample size. The corner model is the one I delivered.</p></div>
+</details>
+<details class="run" id="lp.04" data-verdict="tie" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.04</span><span class="run-title">Segmentation plus a vehicle gate</span><span class="run-result">F1 0.968, 7 plates missed</span><span class="run-verdict">Tie</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11m-seg at 1792 px plus a vehicle gate at 960 px</p><p>Adding a vehicle gate took precision to 1.000 with recall unchanged at 0.939. Same 7 misses as the segmentation model alone.</p></div>
+</details>
+<details class="run" id="lp.05" data-verdict="shipped" data-project="licence-plates" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">lp.05</span><span class="run-title">Four corners per plate</span><span class="run-result">F1 0.978, 4 plates missed</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11x-pose at 1792 px, each plate as four ordered corner points</p><p>Precision 0.991, recall 0.965. This is the delivered model. Thresholds were chosen on the validation set and the test set was scored once.</p></div>
+</details>
+<details class="run" id="lp.06" data-verdict="shipped" data-project="licence-plates" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">lp.06</span><span class="run-title">Growing the blur region</span><span class="run-result">Full coverage 0.691 → 0.982</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Dilate the blur region by 8 px</p><p>Detection F1 does not say whether the blur covers the whole plate, so I measured that separately: 69.1% of plates were fully covered. Growing the region by 8 pixels raised it to 98.2%.</p></div>
+</details>
+<details class="run" id="lp.07" data-verdict="killed" data-project="licence-plates" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">lp.07</span><span class="run-title">Mask ratio 4</span><span class="run-result">13 px training targets against 27 px</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Segmentation training with mask_ratio 4 against 2</p><p>Mask ratio 4 left small plates with 13-pixel training targets. I switched to ratio 2, which gives 27-pixel targets, and that setting is the one that shipped.</p></div>
+</details>
+<details class="run" id="lp.08" data-verdict="finding" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.08</span><span class="run-title">Leakage scan with CLIP</span><span class="run-result">22 of 82 test images had a same-property match</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> CLIP similarity between every test and training image</p><p>Re-scoring on the 60 clean images raised every model&#39;s score, including the baseline that was never trained on this data, so the overlap had not inflated my results. My first threshold, 0.90, was mis-calibrated. I validated 0.95 by eye.</p></div>
+</details>
+<details class="run" id="lp.09" data-verdict="finding" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.09</span><span class="run-title">The test labels moved five times</span><span class="run-result">114 → 110 → 119 → 110 → 114 plates</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Five revisions of the test ground truth</p><p>Each revision moved F1 by up to 3 points. The scoring script now refuses to run against a superseded label version.</p></div>
+</details>
+<details class="run" id="lp.10" data-verdict="killed" data-project="licence-plates" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">lp.10</span><span class="run-title">Fusing several models</span><span class="run-result">F1 down 3 to 9 points</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Multi-model fusion</p><p>Combining detectors lost between 3 and 9 points of F1 against the single model.</p></div>
+</details>
+<details class="run" id="lp.11" data-verdict="killed" data-project="licence-plates" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">lp.11</span><span class="run-title">Cropping each vehicle first</span><span class="run-result">F1 down 4 to 11 points</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Detect vehicles, then look for the plate inside each crop</p><p>A two-step cascade lost between 4 and 11 points of F1 against running the plate model on the whole image.</p></div>
+</details>
+<details class="run" id="lp.12" data-verdict="killed" data-project="licence-plates" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">lp.12</span><span class="run-title">Higher resolution, tiling and contrast equalisation</span><span class="run-result">All worse</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Inference above 1792 px, SAHI tiling, CLAHE</p><p>Three separate attempts and three negative results. The report I wrote records them as worse without per-variant figures, so I don&#39;t quote numbers here.</p></div>
+</details>
+<details class="run" id="lp.13" data-verdict="killed" data-project="licence-plates" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">lp.13</span><span class="run-title">A larger validation set</span><span class="run-result">F1 down 3.5 points</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> More images moved into validation</p><p>Enlarging the validation set cost 3.5 points of F1, so I reverted it.</p></div>
+</details>
+<details class="run" id="lp.14" data-verdict="baseline" data-project="licence-plates" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">lp.14</span><span class="run-title">Zero-shot baseline: a vision-language model plus SAM</span><span class="run-result">Two-stage: 7 of 11 found</span><span class="run-verdict">Baseline</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 10 images, 11 plates, match at IoU ≥ 0.3, no training</p><p>Single-stage: 2 found, 5 false positives, 9 missed. A plate is about 35 pixels after the model&#39;s internal downscale. Finding each vehicle first and cropping at full resolution: 7 found, 2 false positives, 4 missed, at about 35 seconds per image. Good enough for pre-labelling.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="click-to-detect" id="g-click-to-detect">
+<h2>Click-to-detect</h2>
+<p class="rg-meta">9 runs, 1 dropped. Click a few plants, find the rest of the field. <a href="https://mugheesulhaq.online/work/click-to-detect.html">Read more<span class="sr"> about Click-to-detect</span></a></p>
+<div class="runs">
+<details class="run" id="cd.01" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.01</span><span class="run-title">Judging on detection F1</span><span class="run-result">AUC 0.906 vs 0.903 gave F1 0.615 vs 0.090</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Detection F1 with greedy 1:1 matching against point-classification AUC</p><p>Two configurations almost tied on AUC and differed sevenfold on detection F1. AUC put configurations in the wrong order four separate times. After that, every decision in the project was gated on detection F1.</p></div>
+</details>
+<details class="run" id="cd.02" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.02</span><span class="run-title">How many clicks</span><span class="run-result">F1 0.844 at 5 clicks, 0.748 at 80</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Pea field, 5 to 80 clicks</p><p>F1 by click count: 5 gave 0.844, 10 gave 0.836, 20 gave 0.823, 40 gave 0.799, 80 gave 0.748. About five clicks is the knee, and adding more made it worse.</p></div>
+</details>
+<details class="run" id="cd.03" data-verdict="killed" data-project="click-to-detect" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">cd.03</span><span class="run-title">Compressing the feature cache with PCA</span><span class="run-result">AUC 0.948 → 0.817</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> PCA to 64 dimensions on the dense feature cache</p><p>PCA to 64 dimensions cost 0.131 of AUC. Quantising the same cache to int8 cost nothing.</p></div>
+</details>
+<details class="run" id="cd.04" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.04</span><span class="run-title">The accurate engine at 4× on Poa</span><span class="run-result">F1 0.707 vs 0.607, 119.4 s vs 3.9 s</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Patch engine at 4× scale against the dense engine, 1536 × 1536 crop</p><p>On the small weeds the patch engine at 4× scale gains 0.10 F1 and takes 30 times as long. Both numbers go in the report together.</p></div>
+</details>
+<details class="run" id="cd.05" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.05</span><span class="run-title">3 clicks with CNN features against 100 with classical features</span><span class="run-result">0.849 vs 0.813</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Point classification AUC</p><p>Three clicks on CNN features beat 100 clicks on classical image features. That is about 30 times fewer clicks for a better result.</p></div>
+</details>
+<details class="run" id="cd.06" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.06</span><span class="run-title">GPU execution provider</span><span class="run-result">0.094 → 1.552 megapixels per second</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> ONNX Runtime CUDA provider against CPU</p><p>16.5 times faster on the same model. The app I shipped is the CPU version.</p></div>
+</details>
+<details class="run" id="cd.07" data-verdict="shipped" data-project="click-to-detect" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">cd.07</span><span class="run-title">Dense engine backbone</span><span class="run-result">The smaller model won</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> ShuffleNetV2 x0.5 (1.4 MB) against RepViT</p><p>RepViT is the stronger ImageNet model, at about 80% against 60%, and it lost. The 1.4 MB ShuffleNetV2 covers a 1,040-megapixel field in 1.5 to 2 minutes and is the dense engine in the app.</p></div>
+</details>
+<details class="run" id="cd.08" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.08</span><span class="run-title">Would a better backbone help?</span><span class="run-result">+0.069 F1 against +0.455</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Backbone change against a resolution change</p><p>In the one test I ran, a better backbone was worth +0.069 F1 where resolution was worth +0.455. Under a stricter protocol the backbone gain became −0.015. No farm-specific backbone has been trained.</p></div>
+</details>
+<details class="run" id="cd.09" data-verdict="finding" data-project="click-to-detect" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">cd.09</span><span class="run-title">The stride rule</span><span class="run-result">Predicted every result on three datasets</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Stride ≈ median nearest-neighbour spacing ÷ 3</p><p>Poa weeds sit 19 pixels apart and need cells of 6 pixels or less. Pea seedlings sit 54 pixels apart and are fine at 16. The rule predicted the outcome on all three datasets I tested.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="fill-level" id="g-fill-level">
+<h2>Bin fill level</h2>
+<p class="rg-meta">16 runs, 5 dropped. Estimating how full a waste bin is from one camera frame. <a href="https://mugheesulhaq.online/work/fill-level.html">Read more<span class="sr"> about Bin fill level</span></a></p>
+<div class="runs">
+<details class="run" id="fl.01" data-verdict="killed" data-project="fill-level" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fl.01</span><span class="run-title">Depth relative to the top of the bin</span><span class="run-result">Dropped</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Model fill level as distance down from a ceiling reference</p><p>Fill level is how far the waste sits below the rim, so I tried modelling depth against a top reference. I dropped it: the next branch removed 1,395 lines and added 160. It did narrow the search to reference-based ideas, and those lost too.</p></div>
+</details>
+<details class="run" id="fl.02" data-verdict="killed" data-project="fill-level" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fl.02</span><span class="run-title">Subtracting a reference image of the empty bin</span><span class="run-result">Worse on the comparison set</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Subtract a known empty-bin depth map from each frame</p><p>The idea I liked most on paper: subtract the empty bin&#39;s depth map so only the waste is left. It performed poorly on the comparison set and lost to raw depth.</p></div>
+</details>
+<details class="run" id="fl.03" data-verdict="killed" data-project="fill-level" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fl.03</span><span class="run-title">Separate preprocessing for night frames</span><span class="run-result">Did not beat the simple baseline</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 4 variants, 1,518 lines added</p><p>Low-light frames behave differently, so I branched the preprocessing on lighting. Four variants and 1,518 lines, the largest branch in the project, did not beat plain letterboxing by enough to keep.</p></div>
+</details>
+<details class="run" id="fl.04" data-verdict="baseline" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.04</span><span class="run-title">Letterbox only</span><span class="run-result">Validation MAE 2.41</span><span class="run-verdict">Baseline</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Depth Anything V3 (ONNX), 200 × 200 depth map flattened, XGBoost</p><p>I stripped everything back to check whether plain letterboxing was already the best preprocessing. It was. Validation MAE 2.41, MSE 16.43, R² 0.988. These are validation figures; the grouped cross-validation error is 6.37 (<a href="#fl.11">fl.11</a>).</p></div>
+</details>
+<details class="run" id="fl.05" data-verdict="shipped" data-project="fill-level" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">fl.05</span><span class="run-title">Smaller depth map, different regressor</span><span class="run-result">Validation MAE 2.41 → 1.85</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 32 × 32 normalised depth, HistGradientBoosting, rounded output</p><p>A flattened 200 × 200 depth map is a poor input for a regressor. Shrinking it to 32 × 32, 39 times fewer values, improved every validation metric: MAE 2.41 to 1.85, MSE 16.43 to 11.62, R² 0.988 to 0.9916. The 32 × 32 map is what the pipeline uses.</p></div>
+</details>
+<details class="run" id="fl.06" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.06</span><span class="run-title">Scoring the file the pipeline writes</span><span class="run-result">MAE 15.64 → 7.79 on a labelled folder</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Objective moved one stage later, to the JSON the pipeline emits</p><p>Better validation scores were not turning into better output, so I started scoring the result file the pipeline actually writes. On a labelled folder the error fell from 15.64 to 7.79. This chain was tuned on that folder, so I treat these as findings (see <a href="#fl.09">fl.09</a>).</p></div>
+</details>
+<details class="run" id="fl.07" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.07</span><span class="run-title">Smoothing over time</span><span class="run-result">MAE 7.79 → 4.07 on the same folder</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Same-camera smoothing across the timestamp sequence</p><p>A bin does not jump from 20% to 80% between two frames. The camera is fixed and the timestamps are in the filenames, so I smoothed each camera&#39;s sequence. Error on the labelled folder fell from 7.79 to 4.07.</p></div>
+</details>
+<details class="run" id="fl.08" data-verdict="notshipped" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.08</span><span class="run-title">Calibrating against labelled neighbours</span><span class="run-result">MAE 4.07 → 2.14 on the same folder</span><span class="run-verdict">Not shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Calibrate each frame against labelled frames from the same camera with neighbouring timestamps</p><p>The whole chain took the error on that folder from 18.57 to 2.14, an 88.5% drop. It depends on labelled frames from the same camera with neighbouring timestamps, so it is not an image-only prediction. I kept it out of production and I don&#39;t quote 2.14 as the model&#39;s accuracy.</p></div>
+</details>
+<details class="run" id="fl.09" data-verdict="notshipped" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.09</span><span class="run-title">The best number, removed</span><span class="run-result">MAE 1.79 on the same folder</span><span class="run-verdict">Not shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Unrestricted regressor and post-processing</p><p>The lowest error the project ever produced, 1.786. I took it out of the pipeline. The gain leans on labelled frames from the same camera, so it is not an image-only prediction, and I could not say how much of it was skill and how much was label leakage. Production went back to the image-only path.</p></div>
+</details>
+<details class="run" id="fl.10" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.10</span><span class="run-title">A lock around the shared GPU</span><span class="run-result">Stability fixed</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> CUDA lock around keypoint inference on a shared GPU</p><p>Concurrent jobs on the shared GPU were corrupting keypoint inference, and a lock fixed it. The smoke test afterwards reported R² of −17.13 on a set of 1 to 2 images. I flagged that in my notes as saying nothing about model quality.</p></div>
+</details>
+<details class="run" id="fl.11" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.11</span><span class="run-title">Grouped cross-validation, image only</span><span class="run-result">MAE 6.37 (Site A), 8.00 (Site B)</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 5 folds grouped by capture, 3 repeats, HistGradientBoosting on the 32 × 32 depth map</p><p>Frames from one capture never sit in two folds. Site A: MAE 6.37 ±0.12, 80.6% within ±10 points, R² 0.916, on 547 crops from 253 captures. Site B: 8.00 ±0.15, 73%, R² 0.863, on 300 crops. These are the numbers I quote.</p></div>
+</details>
+<details class="run" id="fl.12" data-verdict="killed" data-project="fill-level" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fl.12</span><span class="run-title">Marigold V2 against Depth Anything V3</span><span class="run-result">MAE 11.17 vs 6.37 (Site A), 11.49 vs 8.00 (Site B)</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Same crops, same regressor, grouped 5-fold CV</p><p>Marigold&#39;s depth maps look sharper, so I tested it as a replacement. It was worse on both sites. The paired difference was +4.79 points [+3.38, +5.94] on Site A and +3.48 [+2.33, +4.64] on Site B. I kept Depth Anything V3.</p></div>
+</details>
+<details class="run" id="fl.13" data-verdict="killed" data-project="fill-level" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">fl.13</span><span class="run-title">Adding Marigold&#39;s depth or edges to DA3</span><span class="run-result">No gain</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Marigold features combined with the DA3 depth map</p><p>If Marigold could not replace the depth model, maybe it could help it. Neither its depth map nor its edge map improved accuracy when combined with DA3. It would also have added about 2 seconds per crop and a 40 GB model.</p></div>
+</details>
+<details class="run" id="fl.14" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.14</span><span class="run-title">Does 8-bit depth lose anything?</span><span class="run-result">At most 0.12 MAE difference</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Depth maps stored as uint8 against full precision</p><p>I checked whether storing depth maps as 8-bit images changed the result. The difference was at most 0.12 points of MAE.</p></div>
+</details>
+<details class="run" id="fl.15" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.15</span><span class="run-title">XGBoost against HistGradientBoosting</span><span class="run-result">MAE 6.17 vs 6.37 (Site A), 7.54 vs 8.00 (Site B)</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> XGBoost with 200 trees vs HGB, same grouped CV</p><p>XGBoost with 200 trees was slightly ahead on both sites: 6.17 against 6.37 and 7.54 against 8.00. Production uses XGBoost.</p></div>
+</details>
+<details class="run" id="fl.16" data-verdict="finding" data-project="fill-level" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">fl.16</span><span class="run-title">Reproducing the result on another machine</span><span class="run-result">14 of 14 predictions identical</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Re-run on an RTX 3090, 14-image holdout</p><p>In September I re-ran the pipeline on a different machine. All 14 holdout predictions matched the original Colab run exactly: MAE 13.43, 79% within ±10 points. A 14-image holdout is tiny, so I read this as a reproducibility check.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="keypoints" id="g-keypoints">
+<h2>Bin corners</h2>
+<p class="rg-meta">9 runs, 4 dropped. Finding the four corners of a bin. <a href="https://mugheesulhaq.online/work/keypoints.html">Read more<span class="sr"> about Bin corners</span></a></p>
+<div class="runs">
+<details class="run" id="kp.01" data-verdict="killed" data-project="keypoints" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">kp.01</span><span class="run-title">Flip augmentation with no swap indices</span><span class="run-result">Constant predictions</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Horizontal flip p = 0.5, flip indices left as identity</p><p>All four legacy configs flipped the image and left the corner labels where they were. The model collapsed: on the deployed ONNX the first corner&#39;s x only moved between 658 and 694 pixels across completely different scenes. It had shipped before anyone noticed.</p></div>
+</details>
+<details class="run" id="kp.02" data-verdict="killed" data-project="keypoints" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">kp.02</span><span class="run-title">Matching the aspect ratio at 896 × 504</span><span class="run-result">Training crashed</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Input 896 × 504 to match the 16:9 source</p><p>The 800 × 608 input distorts a 16:9 frame, so I tried 896 × 504. HRNet needs both sides divisible by 32, and 504 is not. The run crashed.</p></div>
+</details>
+<details class="run" id="kp.03" data-verdict="finding" data-project="keypoints" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">kp.03</span><span class="run-title">1024 × 576 input</span><span class="run-result">Validation AP 1.000 at epoch 70</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Heatmap 256 × 144, 200 epochs, 460 raw + 460 augmented images</p><p>16:9 with both sides divisible by 32. It trained more stably than the other sizes, with its best checkpoint at epoch 70 where others peaked between 5 and 15, and a final training loss of 3.07e-6. Validation and test pointed at the same split, so this is a validation number and I don&#39;t present it as held-out. The model in the pipeline uses 800 × 608.</p></div>
+</details>
+<details class="run" id="kp.04" data-verdict="finding" data-project="keypoints" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">kp.04</span><span class="run-title">Input-size sweep</span><span class="run-result">Input size was not the problem</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 768 × 384, 800 × 608, 896 × 448, 1024 × 512</p><p>I assumed accuracy was limited by aspect-ratio distortion and swept four input sizes. The real issue was how the crop is made: the pose pipeline centres a tight warped crop on the bounding box, which cuts off context around the corners. That policy suits human pose. A bin is rigid.</p></div>
+</details>
+<details class="run" id="kp.05" data-verdict="killed" data-project="keypoints" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">kp.05</span><span class="run-title">CoarseDropout on a small synthetic set</span><span class="run-result">Dropped</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> p = 0.35, 1 to 3 holes, 3 to 12% of the image side</p><p>A black box can land on a corner while the label still says it is visible. With 460 training samples, 79% of them synthetic, the noise outweighed any regularisation. Black rectangles also look nothing like CCTV.</p></div>
+</details>
+<details class="run" id="kp.06" data-verdict="shipped" data-project="keypoints" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">kp.06</span><span class="run-title">A fixed tree of augmentations</span><span class="run-result">Replaced 13 independent transforms</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 30% no change, 70% one of six fixed pairs of transforms</p><p>Thirteen independently sampled transforms sometimes fired five at once and produced images that look like nothing real. I replaced them with a tree that applies at most two compatible ones, such as blur plus JPEG or gamma plus JPEG. I singled out JPEG compression as the most useful, because real CCTV always goes through a codec.</p></div>
+</details>
+<details class="run" id="kp.07" data-verdict="killed" data-project="keypoints" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">kp.07</span><span class="run-title">RandomHalfBody: an augmentation that never ran</span><span class="run-result">Never executed</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 4 keypoints, all marked as upper body</p><p>Inherited from a human-pose config. It needs 11 keypoints in total and 8 in a half to trigger, and this model has 4. It had been configured, committed and carried across four client configs without running once. I removed it.</p></div>
+</details>
+<details class="run" id="kp.08" data-verdict="finding" data-project="keypoints" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">kp.08</span><span class="run-title">April model on a new camera</span><span class="run-result">AP 0.010 (AP@0.5 0.104)</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> April checkpoint on the new camera&#39;s set (285 training, 15 validation images), no fine-tuning</p><p>A model trained on other camera fleets scored AP 0.010 on a camera it had never seen. This is the number that explains why the pipeline has one model per fleet.</p></div>
+</details>
+<details class="run" id="kp.09" data-verdict="finding" data-project="keypoints" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">kp.09</span><span class="run-title">Fine-tune on the new camera</span><span class="run-result">AP 1.000 on 15 validation images</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 20 epochs on an RTX 3090, 285 training images</p><p>A fresh 20-epoch fine-tune on that camera&#39;s data brought AP back to 1.000. With 15 validation images, that means every corner was within tolerance on those 15.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="annotation" id="g-annotation">
+<h2>Annotation</h2>
+<p class="rg-meta">4 runs. AI-assisted annotation. <a href="https://mugheesulhaq.online/work/annotation.html">Read more<span class="sr"> about Annotation</span></a></p>
+<div class="runs">
+<details class="run" id="an.01" data-verdict="shipped" data-project="annotation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">an.01</span><span class="run-title">Counting larvae without calling the model per larva</span><span class="run-result">10,002 polygons on 12 images</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> The vision-language model finds the dish once; contours find the larvae</p><p>The model is called once per image, to find the petri dish. Contour extraction inside the dish does the rest: 10,002 larva polygons across 12 images, up to 1,761 in a single dish.</p></div>
+</details>
+<details class="run" id="an.02" data-verdict="shipped" data-project="annotation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">an.02</span><span class="run-title">Cache the model pass, then filter</span><span class="run-result">30+ filter reruns without the model</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Expensive model pass cached to JSON; filtering runs from the cache</p><p>I saved the model&#39;s raw output to JSON and ran the filtering as a separate, instant step. That let me re-run the filters more than 30 times without calling the model again. It was the biggest time saving in the project.</p></div>
+</details>
+<details class="run" id="an.03" data-verdict="shipped" data-project="annotation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">an.03</span><span class="run-title">Person anchoring and a skin-tone gate</span><span class="run-result">81 boxes kept</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> A face box must sit inside a detected person and contain at least 12% skin-coloured pixels (YCrCb)</p><p>On 20 to 60 pixel CCTV faces the detector boxed anything face-shaped: a poster of masked faces, staff photos, monitors, the office printer. The two gates rejected all of them. The 14 to 67 split between mask and no-mask is a fact about that room.</p></div>
+</details>
+<details class="run" id="an.04" data-verdict="shipped" data-project="annotation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">an.04</span><span class="run-title">Shrinking the dish outline inward</span><span class="run-result">Rim artefacts removed</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Segment the dish, erode the region, then extract contours</p><p>The bright glass rim of the dish read as hundreds of small bright objects. Eroding the region inward removed the ring. Instances are then filtered by area to reject dust and clumps. Touching larvae sometimes merge, so counts are a lower bound where the dish is most crowded.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="car-health" id="g-car-health">
+<h2>Vehicle health</h2>
+<p class="rg-meta">7 runs, 1 dropped. Scoring a car&#39;s condition from photos. <a href="https://mugheesulhaq.online/work/car-health.html">Read more<span class="sr"> about Vehicle health</span></a></p>
+<div class="runs">
+<details class="run" id="ch.01" data-verdict="replaced" data-project="car-health" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">ch.01</span><span class="run-title">Thesis: damage model</span><span class="run-result">mAP@50 84.3%</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8-seg, 120 epochs, CarDD + Stanford Cars</p><p>The thesis&#39;s own figure, from its own training run and evaluation, which I have not re-run: mAP@50 84.3%, precision 82.1, recall 80.2, 42 ms per image. Six damage classes that overlap in pixel space.</p></div>
+</details>
+<details class="run" id="ch.02" data-verdict="replaced" data-project="car-health" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">ch.02</span><span class="run-title">Thesis: parts model</span><span class="run-result">mAP@50 87.6%</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8-seg, 54 epochs, 23 part classes</p><p>Also the thesis&#39;s own figure: precision 89.4, recall 86.7, 38 ms per image. Not comparable with the rebuild&#39;s test numbers (<a href="#ch.05">ch.05</a>, <a href="#ch.06">ch.06</a>).</p></div>
+</details>
+<details class="run" id="ch.03" data-verdict="replaced" data-project="car-health" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">ch.03</span><span class="run-title">Thesis: assigning damage to parts and scoring</span><span class="run-result">Example score 7.12 out of 10</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Overlap between damage and part polygons, weighted severity</p><p>Severity weights were scratch 1, dent 2, broken 3, and part weights were bumper 1, door 2, windshield 3, normalised to a 0 to 10 rating. The thesis fused this with an engine classification from OBD-II data into one report. The rebuild uses a different formula.</p></div>
+</details>
+<details class="run" id="ch.04" data-verdict="replaced" data-project="car-health" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">ch.04</span><span class="run-title">Rebuild: damage model v1</span><span class="run-result">Test mask mAP50 0.751</span><span class="run-verdict">Replaced</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8m-seg at 640 px on CarDD</p><p>The first model of the 2026 rebuild. Replaced by a larger model at a higher resolution (<a href="#ch.05">ch.05</a>).</p></div>
+</details>
+<details class="run" id="ch.05" data-verdict="shipped" data-project="car-health" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">ch.05</span><span class="run-title">Rebuild: damage model v2</span><span class="run-result">Test mask mAP50 0.792</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLO11l-seg at 1024 px on CarDD, about 4,000 images, 6 classes</p><p>Against v1, dent went from 0.60 to 0.68, scratch from 0.61 to 0.68 and crack from 0.55 to 0.60. Glass shatter is at 0.98, lamp broken 0.91, tire flat 0.90. This is the model the app runs.</p></div>
+</details>
+<details class="run" id="ch.06" data-verdict="shipped" data-project="car-health" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">ch.06</span><span class="run-title">Rebuild: parts model</span><span class="run-result">Test mask mAP50 0.754</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> YOLOv8m-seg at 640 px on carparts-seg, about 3,800 images, 23 classes</p><p>23 part classes, aware of viewpoint and of left and right. This is the parts model the app runs.</p></div>
+</details>
+<details class="run" id="ch.07" data-verdict="killed" data-project="car-health" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">ch.07</span><span class="run-title">A run focused on cracks</span><span class="run-result">Stopped after 2 epochs</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Crack-focused training run</p><p>I stopped it after two epochs and it is not usable. Crack is still the weakest class at 0.60.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="proposal-detector" id="g-proposal-detector">
+<h2>Proposal detector</h2>
+<p class="rg-meta">6 runs, 4 dropped. Testing cheap shortcuts before an expensive training run. <a href="https://mugheesulhaq.online/work/proposal-detector.html">Read more<span class="sr"> about Proposal detector</span></a></p>
+<div class="runs">
+<details class="run" id="pd.01" data-verdict="killed" data-project="proposal-detector" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">pd.01</span><span class="run-title">ShuffleNetV2 features with a ridge classifier</span><span class="run-result">Macro F1 0.7112 (gate 0.90)</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Frozen features, ridge classifier</p><p>The cheapest route. It missed the gate by 0.19, and it was still the best of the three descriptor routes.</p></div>
+</details>
+<details class="run" id="pd.02" data-verdict="killed" data-project="proposal-detector" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">pd.02</span><span class="run-title">DINOv3 ViT-S descriptors</span><span class="run-result">Macro F1 0.6907 (gate 0.90)</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Frozen DINOv3 ViT-S descriptors</p><p>A much larger foundation model scored below the 1.4 MB ShuffleNetV2.</p></div>
+</details>
+<details class="run" id="pd.03" data-verdict="killed" data-project="proposal-detector" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">pd.03</span><span class="run-title">OWLv2</span><span class="run-result">ROI macro F1 0.6623, proposal recall 0.6397</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> OWLv2 as region classifier and as proposer</p><p>Below the gate on both counts, and below ShuffleNetV2 as well.</p></div>
+</details>
+<details class="run" id="pd.04" data-verdict="killed" data-project="proposal-detector" data-tone="dropped">
+<summary><span class="run-sum"><span class="run-id">pd.04</span><span class="run-title">SAM2 box to mask</span><span class="run-result">Mean IoU 0.5633 (gate 0.80)</span><span class="run-verdict">Killed</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> SAM2 prompted with boxes</p><p>Turning proposal boxes into masks with SAM2 reached a mean IoU of 0.5633 against a gate of 0.80.</p></div>
+</details>
+<details class="run" id="pd.05" data-verdict="finding" data-project="proposal-detector" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">pd.05</span><span class="run-title">Choosing the proposer</span><span class="run-result">FCOS R50-FPN at 4 epochs: 63.3%</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Calibration recall for five candidates</p><p>MobileNetV3 Faster R-CNN 57.0%, ResNet50 Faster R-CNN 62.0%, FCOS at 4 epochs 63.3%, FCOS at 12 epochs 60.2%, a SAM2 grid 59.4% at 14.9 seconds per image. I selected the 4-epoch FCOS and evaluated it on the sealed set once.</p></div>
+</details>
+<details class="run" id="pd.06" data-verdict="notshipped" data-project="proposal-detector" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">pd.06</span><span class="run-title">Sealed evaluation</span><span class="run-result">Recall 78.41% (gate 98%)</span><span class="run-verdict">Not shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 25 held-out datasets, 49 images, 1,649 objects, 1,024 proposals per image</p><p>The 95% interval is 68.81 to 87.24%. Recall on tiny objects was 68.04%. It passed 0 of 6 production gates, so it is packaged for shadow use only. A second training run reproduced the losses and the checkpoint hash exactly.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="seedling-count" id="g-seedling-count">
+<h2>Seedling count</h2>
+<p class="rg-meta">1 run. Counting 23,005 pea seedlings without a neural network. <a href="https://mugheesulhaq.online/work/seedling-count.html">Read more<span class="sr"> about Seedling count</span></a></p>
+<div class="runs">
+<details class="run" id="sc.01" data-verdict="shipped" data-project="seedling-count" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">sc.01</span><span class="run-title">Vegetation index and watershed</span><span class="run-result">23,005 plants in 14.0 s</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Excess-green index threshold 0.09, morphology, connected components, watershed split above 1.8× the median area</p><p>No training. The whole 10,579 × 17,166 pixel map ran in 14.0 seconds on a CPU. The delivered report has no accuracy figure against a hand count.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="rag-agent" id="g-rag-agent">
+<h2>Local RAG assistant</h2>
+<p class="rg-meta">4 runs. A local assistant that answers from a knowledge base. <a href="https://mugheesulhaq.online/work/rag-agent.html">Read more<span class="sr"> about Local RAG assistant</span></a></p>
+<div class="runs">
+<details class="run" id="rg.01" data-verdict="shipped" data-project="rag-agent" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">rg.01</span><span class="run-title">Router with two modes</span><span class="run-result">10 of 10 on a 10-query benchmark</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Native tool-use API, falling back to a JSON classifier</p><p>Tool use with Kimi K2.5 through Ollama worked well but was not confirmed across all quantisations, so I built both paths from the start with automatic fallback. On a 10-query benchmark with a hand-written expected tool per query, it chose correctly every time.</p></div>
+</details>
+<details class="run" id="rg.02" data-verdict="shipped" data-project="rag-agent" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">rg.02</span><span class="run-title">Fail at startup</span><span class="run-result">Typed error at boot</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Check that Ollama is reachable and both models are pulled; exit with code 1 otherwise</p><p>If Ollama is stopped, the service fails immediately at startup with a typed error. Before this it would hang.</p></div>
+</details>
+<details class="run" id="rg.03" data-verdict="shipped" data-project="rag-agent" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">rg.03</span><span class="run-title">Circuit breaker on the search backend</span><span class="run-result">Sixth call fails with no upstream request</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Threshold 5, recovery 60 s, closed / open / half-open</p><p>I tested it directly: five consecutive failures open the circuit, and the sixth call fails at once without contacting the search engine. Any exception that reaches the handler becomes a clean error event.</p></div>
+</details>
+<details class="run" id="rg.04" data-verdict="shipped" data-project="rag-agent" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">rg.04</span><span class="run-title">Everything local</span><span class="run-result">Direct replies in under 2 s, no API bill</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Ollama + ChromaDB + self-hosted SearXNG, 24 GB of GPU memory</p><p>Nothing leaves the machine and nothing is billed per call. It replaced an assistant that queried its knowledge base on every message, including &#39;hello&#39;, and returned made-up links.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="automation" id="g-automation">
+<h2>Automation</h2>
+<p class="rg-meta">5 runs. Turning no-code workflows into Python services. <a href="https://mugheesulhaq.online/work/automation.html">Read more<span class="sr"> about Automation</span></a></p>
+<div class="runs">
+<details class="run" id="au.01" data-verdict="shipped" data-project="automation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">au.01</span><span class="run-title">Skipping the SEO branch</span><span class="run-result">Paid call skipped for 7 content types</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Switch node with a 7-item exclusion set</p><p>Social posts, emails and newsletters don&#39;t need keyword research. A switch sends them past the whole SEO branch, so there is no keyword extraction and no paid keyword-research call for those types.</p></div>
+</details>
+<details class="run" id="au.02" data-verdict="shipped" data-project="automation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">au.02</span><span class="run-title">Keyword filter that never returns empty</span><span class="run-result">Never an empty list</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Prefer medium and high competition; fall back to low</p><p>If the preferred bucket is empty, the filter returns the lower one. The step after it always has something to work with.</p></div>
+</details>
+<details class="run" id="au.03" data-verdict="finding" data-project="automation" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">au.03</span><span class="run-title">The systemd restart loop</span><span class="run-result">Two processes killing each other</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> A forced manual run against a user service with Restart=always</p><p>The manual run killed the service&#39;s process on the shared port. systemd restarted it at once, which killed the manual run. The fix was one line: stop the user service first.</p></div>
+</details>
+<details class="run" id="au.04" data-verdict="shipped" data-project="automation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">au.04</span><span class="run-title">Three n8n workflows to ten Python modules</span><span class="run-result">0 duplicate sends</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 3 linked workflows rewritten as 10 modules in 5 days</p><p>The rewrite normalised field access across two systems of record and kept completion flags aligned with the original. Stopping duplicate live emails was a real near-miss during the migration.</p></div>
+</details>
+<details class="run" id="au.05" data-verdict="shipped" data-project="automation" data-tone="good">
+<summary><span class="run-sum"><span class="run-id">au.05</span><span class="run-title">Validation that can be retried safely</span><span class="run-result">Full audit trail</span><span class="run-verdict">Shipped</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> 5 stages, attempts capped at 4, permanent-failure tagging</p><p>Attempts are capped, updates are idempotent, permanent failures are flagged, and every step is recorded in the system of record. Validators sort each item into valid, invalid, redeemed or unknown. Unknown is a real state and is kept as one.</p></div>
+</details>
+</div>
+</section>
+<section class="run-group" data-project="lambda-detector" id="g-lambda-detector">
+<h2>Lambda detector</h2>
+<p class="rg-meta">2 runs. July 2026. For a recycling-analytics company I made their OWLv2 Lambda service run locally, wrote a 19-check smoke test, and measured the two model sizes: the base model takes 5.6 s per call on CPU against 27 s for the large one, with similar detections.</p>
+<div class="runs">
+<details class="run" id="ov.01" data-verdict="finding" data-project="lambda-detector" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">ov.01</span><span class="run-title">Base against large OWLv2 on CPU</span><span class="run-result">5.6 s vs 27 s</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Same prompts, CPU, per-call time</p><p>The base model is about five times faster with similar detections, which made it the sensible default.</p></div>
+</details>
+<details class="run" id="ov.02" data-verdict="finding" data-project="lambda-detector" data-tone="neutral">
+<summary><span class="run-sum"><span class="run-id">ov.02</span><span class="run-title">Why the large model was so slow</span><span class="run-result">1.7 GB of weights reloaded per call</span><span class="run-verdict">Finding</span></span></summary>
+<div class="run-body"><p class="run-setup"><span class="lbl">Setup:</span> Handler builds a new detector on every call</p><p>The handler creates a fresh detector for each invocation, so the large model reloads 1.7 GB of weights every time.</p></div>
+</details>
+</div>
+</section>
+</div>
+</main>
+<footer><p>Made with <a href="https://github.com/MUGHEES-V/run-log">run-log</a>.</p></footer>
+<script>
+// The page's own script: filters, the address bar, and opening the run a link points at.
+// The page reads fine without it; only the filters need it.
+(function (root) {
+  'use strict';
+
+  /** Read ?verdict=..&project=.. from a query string. Unknown values fall back to "all". */
+  function parseQuery(search, verdicts, projects) {
+    var out = { verdict: 'all', project: 'all' };
+    String(search || '').replace(/^\?/, '').split('&').forEach(function (pair) {
+      var i = pair.indexOf('=');
+      if (i < 1) return;
+      var key = pair.slice(0, i), value;
+      try { value = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' ')); } catch (e) { return; }
+      if (key === 'verdict' && verdicts.indexOf(value) !== -1) out.verdict = value;
+      if (key === 'project' && projects.indexOf(value) !== -1) out.project = value;
+    });
+    return out;
+  }
+
+  /** The query string for a filter state. Empty when nothing is filtered. */
+  function toQuery(state) {
+    var parts = [];
+    if (state.verdict !== 'all') parts.push('verdict=' + encodeURIComponent(state.verdict));
+    if (state.project !== 'all') parts.push('project=' + encodeURIComponent(state.project));
+    return parts.length ? '?' + parts.join('&') : '';
+  }
+
+  /** Does a run with this verdict and project show under this filter state? */
+  function shows(state, verdict, project) {
+    return (state.verdict === 'all' || state.verdict === verdict) && (state.project === 'all' || state.project === project);
+  }
+
+  /** The line under the filters. */
+  function countLine(shown, total) {
+    if (shown === total) return 'Showing all ' + total + (total === 1 ? ' run' : ' runs');
+    if (shown === 0) return 'No runs match these filters.';
+    return 'Showing ' + shown + ' of ' + total + (total === 1 ? ' run' : ' runs');
+  }
+
+  var api = { parseQuery: parseQuery, toQuery: toQuery, shows: shows, countLine: countLine };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
+  if (!root || !root.document) return;
+
+  var d = root.document;
+  var box = d.querySelector('[data-runs]');
+  if (!box) return;
+  var runs = [].slice.call(box.querySelectorAll('details.run'));
+  var groups = [].slice.call(box.querySelectorAll('.run-group'));
+  var cells = [].slice.call(d.querySelectorAll('.wall .c'));
+  var lanes = [].slice.call(d.querySelectorAll('.wall .lane'));
+  var buttons = [].slice.call(d.querySelectorAll('.fbtn'));
+  var select = d.getElementById('fproj');
+  var line = d.querySelector('.fcount');
+  var verdicts = buttons.map(function (b) { return b.getAttribute('data-f'); }).filter(function (v) { return v !== 'all'; });
+  var projects = groups.map(function (g) { return g.getAttribute('data-project'); });
+  var state = parseQuery(root.location.search, verdicts, projects);
+
+  function paint(push) {
+    var shown = 0;
+    runs.forEach(function (r) {
+      var on = shows(state, r.getAttribute('data-verdict'), r.getAttribute('data-project'));
+      r.hidden = !on;
+      if (on) shown += 1;
+    });
+    groups.forEach(function (g) {
+      g.hidden = !g.querySelector('details.run:not([hidden])');
+    });
+    lanes.forEach(function (l) {
+      l.classList.toggle('off', state.project !== 'all' && l.getAttribute('data-project') !== state.project);
+    });
+    cells.forEach(function (c) {
+      c.classList.toggle('off', state.verdict !== 'all' && c.getAttribute('data-verdict') !== state.verdict);
+    });
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-f') === state.verdict)); });
+    if (select) select.value = state.project;
+    if (line) line.textContent = countLine(shown, runs.length);
+    if (push && root.history && root.history.replaceState) {
+      root.history.replaceState(null, '', root.location.pathname + toQuery(state) + root.location.hash);
+    }
+  }
+
+  /** Open the run the address points at, clearing a filter that would hide it. */
+  function openTarget() {
+    var id = root.location.hash.slice(1);
+    if (!id) return;
+    var el;
+    try { el = d.getElementById(decodeURIComponent(id)); } catch (e) { return; }
+    if (!el || !el.classList.contains('run')) return;
+    if (!shows(state, el.getAttribute('data-verdict'), el.getAttribute('data-project'))) {
+      state = { verdict: 'all', project: 'all' };
+      paint(true);
+    }
+    el.open = true;
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { state.verdict = b.getAttribute('data-f'); paint(true); });
+  });
+  if (select) select.addEventListener('change', function () { state.project = select.value; paint(true); });
+  root.addEventListener('hashchange', openTarget);
+
+  paint(false);
+  openTarget();
+})(typeof window !== 'undefined' ? window : null);
+</script>
+</body>
+</html>

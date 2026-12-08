@@ -1,0 +1,47 @@
+{
+  "title": "A made-up log",
+  "intro": "This log is invented to show the format. None of these runs happened.",
+  "verdicts": [
+    { "id": "shipped", "label": "Shipped", "means": "in use.", "tone": "good" },
+    { "id": "killed", "label": "Killed", "means": "tried and dropped.", "tone": "dropped" },
+    { "id": "finding", "label": "Finding", "means": "something measured or learned, with nothing to ship." },
+    { "id": "baseline", "label": "Baseline", "means": "a reference point to compare against." }
+  ],
+  "projects": [
+    { "id": "leaf-spots", "name": "Leaf spots", "about": "An invented classifier for spots on leaves." },
+    { "id": "ocr", "name": "Receipt reader", "about": "An invented text reader for till receipts.", "link": "https://example.org/receipts" }
+  ],
+  "runs": [
+    {
+      "id": "ls.01", "project": "leaf-spots", "verdict": "baseline", "date": "2026-01-05",
+      "title": "Colour threshold", "setup": "HSV threshold, no training",
+      "result": "F1 0.61 on 200 test leaves",
+      "note": "A threshold on colour finds the large spots and misses the pale ones. It is the number every later run has to beat."
+    },
+    {
+      "id": "ls.02", "project": "leaf-spots", "verdict": "killed", "date": "2026-01-09",
+      "title": "Bigger backbone", "setup": "ResNet-101, 40 epochs",
+      "result": "F1 0.62 on 200 test leaves",
+      "note": "One point above ls.01 for ten times the compute. The errors were the same pale spots, so the backbone was not the problem."
+    },
+    {
+      "id": "ls.03", "project": "leaf-spots", "verdict": "shipped", "date": "2026-01-20",
+      "title": "Relabelled pale spots", "setup": "ResNet-18, 40 epochs, 600 leaves relabelled",
+      "result": "F1 0.88 on 200 test leaves",
+      "note": "The labels were the problem. After relabelling, the small model from before ls.02 was enough.",
+      "links": [{ "label": "Notes on the relabelling", "href": "https://example.org/relabel" }]
+    },
+    {
+      "id": "rr.01", "project": "ocr", "verdict": "finding", "date": "2026-02-02",
+      "title": "Where the errors are", "setup": "500 receipts read by hand",
+      "result": "71% of errors are in the total line",
+      "note": "Most misreads are on the one line that matters, where the print is bold and the paper is creased."
+    },
+    {
+      "id": "rr.02", "project": "ocr", "verdict": "killed", "date": "2026-02-10",
+      "title": "Sharpen before reading", "setup": "Unsharp mask, radius 2",
+      "result": "No change: 71% to 70%",
+      "note": "Sharpening did nothing for the creases found in rr.01."
+    }
+  ]
+}

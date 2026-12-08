@@ -1,0 +1,1144 @@
+{
+  "title": "Experiments",
+  "intro": "Every training run and experiment I logged, including the ones that failed. Each number was measured on the test set named in its run.",
+  "verdicts": [
+    {
+      "id": "shipped",
+      "label": "Shipped",
+      "means": "in production or delivered.",
+      "tone": "good"
+    },
+    {
+      "id": "killed",
+      "label": "Killed",
+      "means": "tried and dropped.",
+      "tone": "dropped"
+    },
+    {
+      "id": "finding",
+      "label": "Finding",
+      "means": "something I measured or learned, with no model to ship."
+    },
+    {
+      "id": "notshipped",
+      "label": "Not shipped",
+      "means": "a result I kept out of production."
+    },
+    {
+      "id": "replaced",
+      "label": "Replaced",
+      "means": "worked, then a later run took its place."
+    },
+    {
+      "id": "baseline",
+      "label": "Baseline",
+      "means": "a reference point to compare against."
+    },
+    {
+      "id": "tie",
+      "label": "Tie",
+      "means": "no clear difference from the alternative."
+    }
+  ],
+  "projects": [
+    {
+      "id": "frame-segmentation",
+      "name": "Face blur",
+      "about": "Blurring family photos in property listings.",
+      "link": "https://mugheesulhaq.online/work/frame-segmentation.html"
+    },
+    {
+      "id": "licence-plates",
+      "name": "Licence plates",
+      "about": "Blurring licence plates in property photos.",
+      "link": "https://mugheesulhaq.online/work/licence-plates.html"
+    },
+    {
+      "id": "click-to-detect",
+      "name": "Click-to-detect",
+      "about": "Click a few plants, find the rest of the field.",
+      "link": "https://mugheesulhaq.online/work/click-to-detect.html"
+    },
+    {
+      "id": "fill-level",
+      "name": "Bin fill level",
+      "about": "Estimating how full a waste bin is from one camera frame.",
+      "link": "https://mugheesulhaq.online/work/fill-level.html"
+    },
+    {
+      "id": "keypoints",
+      "name": "Bin corners",
+      "about": "Finding the four corners of a bin.",
+      "link": "https://mugheesulhaq.online/work/keypoints.html"
+    },
+    {
+      "id": "annotation",
+      "name": "Annotation",
+      "about": "AI-assisted annotation.",
+      "link": "https://mugheesulhaq.online/work/annotation.html"
+    },
+    {
+      "id": "car-health",
+      "name": "Vehicle health",
+      "about": "Scoring a car's condition from photos.",
+      "link": "https://mugheesulhaq.online/work/car-health.html"
+    },
+    {
+      "id": "proposal-detector",
+      "name": "Proposal detector",
+      "about": "Testing cheap shortcuts before an expensive training run.",
+      "link": "https://mugheesulhaq.online/work/proposal-detector.html"
+    },
+    {
+      "id": "seedling-count",
+      "name": "Seedling count",
+      "about": "Counting 23,005 pea seedlings without a neural network.",
+      "link": "https://mugheesulhaq.online/work/seedling-count.html"
+    },
+    {
+      "id": "rag-agent",
+      "name": "Local RAG assistant",
+      "about": "A local assistant that answers from a knowledge base.",
+      "link": "https://mugheesulhaq.online/work/rag-agent.html"
+    },
+    {
+      "id": "automation",
+      "name": "Automation",
+      "about": "Turning no-code workflows into Python services.",
+      "link": "https://mugheesulhaq.online/work/automation.html"
+    },
+    {
+      "id": "lambda-detector",
+      "name": "Lambda detector",
+      "about": "July 2026. For a recycling-analytics company I made their OWLv2 Lambda service run locally, wrote a 19-check smoke test, and measured the two model sizes: the base model takes 5.6 s per call on CPU against 27 s for the large one, with similar detections."
+    }
+  ],
+  "runs": [
+    {
+      "id": "fs.01",
+      "project": "frame-segmentation",
+      "verdict": "baseline",
+      "title": "The pipeline I inherited",
+      "setup": "YOLOv8-face + YOLOe + SAM, zero-shot, 3 rotations, about 30 s per image",
+      "result": "Frame F1 49.8",
+      "note": "It scored 85.6 F1 when I measured faces and 53.9 when I measured frames on the client's 25 images. The masks were face-shaped blobs, so a metric that only asked whether a face was covered hid the problem. On my 225-image test set it scored 49.8."
+    },
+    {
+      "id": "fs.02",
+      "project": "frame-segmentation",
+      "verdict": "replaced",
+      "title": "First supervised model",
+      "setup": "YOLO11s-seg, one class, 5,000 images, 960 px, conf 0.30",
+      "result": "Instance F1 53.2",
+      "note": "Precision 53.4 and recall 53.0. It found a frame in 80% of the images that had one, but it also fired on 32% of the images with no frame at all. The brief asked for 95%, so this was a starting point."
+    },
+    {
+      "id": "fs.03",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "Balanced 1:1 fine-tune",
+      "setup": "2,898 training images, one negative per positive",
+      "result": "Fired on 90.3% of empty images",
+      "note": "Training on one negative per positive made false alarms worse. At conf 0.20 precision fell to 15.0, and the model fired on 90% of the images with no frame in them."
+    },
+    {
+      "id": "fs.04",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "Tiling, first attempt",
+      "setup": "SAHI sliced inference, conf 0.30",
+      "result": "Precision 24.5",
+      "note": "Slicing the photo into tiles gave the model far more things to be wrong about. It fired on 81% of empty images. This was the first of three tiling attempts, and all three lost."
+    },
+    {
+      "id": "fs.05",
+      "project": "frame-segmentation",
+      "verdict": "replaced",
+      "title": "v2: one class plus hard negatives",
+      "setup": "YOLO11m-seg, 981 mined hard negatives, 1792 px",
+      "result": "Frame F1 65.5 (P 54.5, R 82.2)",
+      "note": "Against the zero-shot detector it found 201 more true frames, and recall went from 17.9% to 84.4%. Its polygons were convex frame shapes where the old ones were blobs (convexity 0.40 to 1.00). Precision was still too low."
+    },
+    {
+      "id": "fs.06",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "Check on unseen 4K photos",
+      "setup": "573 held-out images the model never trained on",
+      "result": "Recall 86.9%",
+      "note": "Recall on 573 photos from outside the training sources was 86.9%, against 88.6% on the client's test set. The gap was small, so the model generalised beyond its training sources."
+    },
+    {
+      "id": "fs.07",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "v3: splitting frames into two classes",
+      "setup": "frame_with_face and frame_without_face, 3,504 images, 11,465 polygons",
+      "result": "Precision 64% → 86% at equal recall",
+      "note": "Most false positives were real frames that had no face in them. Giving those their own class let the model tell them apart: precision rose from 64% to 86% with recall held equal."
+    },
+    {
+      "id": "fs.08",
+      "project": "frame-segmentation",
+      "verdict": "shipped",
+      "title": "v3 hard-negative mining",
+      "setup": "Stage 1 run over about 5,495 no-frame images; every detection above 0.20 kept",
+      "result": "1,322 hard negatives mined",
+      "note": "I ran the stage-1 model on photos with no frames and kept everything it fired on as training negatives. The fine-tune stopped early at epoch 32 with its best weights at epoch 2. On the real test set it added 8 true frames and 2.7 points of recall."
+    },
+    {
+      "id": "fs.09",
+      "project": "frame-segmentation",
+      "verdict": "replaced",
+      "title": "v3 at 960 px",
+      "setup": "960 px, conf 0.35, 225-image test, original labels",
+      "result": "F1 77.0 (P 79.7, R 74.6)",
+      "note": "The resolution the model was trained at. It covered 81.3% of faces. Running the same weights at a higher resolution beat it (see fs.10)."
+    },
+    {
+      "id": "fs.10",
+      "project": "frame-segmentation",
+      "verdict": "baseline",
+      "title": "v3 at 1792 px",
+      "setup": "1792 px, conf 0.35, 225-image test, original labels",
+      "result": "F1 78.5 (P 77.7, R 79.3)",
+      "note": "A sweep over input size: 960 gave 77.0, 1280 78.1, 1536 78.0, 1792 78.5, 2048 78.1, 2560 76.7. An older deck quoted 77.0 and my reports quoted 78.5. Both were right, for different resolutions, which is why I now always state the input size."
+    },
+    {
+      "id": "fs.11",
+      "project": "frame-segmentation",
+      "verdict": "shipped",
+      "title": "Max-privacy pipeline: frame + face + SAM + vote",
+      "setup": "Frame v3 plus a two-class face detector, 3 rotations, agreement gate",
+      "result": "Face F1 91.2 (P 85.0, R 98.3)",
+      "note": "For listings where a missed face is worse than an extra blur. It missed 5 faces out of 299 on the client's 25 images. On the frame metric it lost to the frame model alone, 72.6 to 76.4: two more face-frames found for 22 extra false blurs."
+    },
+    {
+      "id": "fs.12",
+      "project": "frame-segmentation",
+      "verdict": "shipped",
+      "title": "Rotation vote gate",
+      "setup": "Keep a detection only if 2 of 3 rotations agree, vote IoU 0.30",
+      "result": "False positives 70 → 52",
+      "note": "Requiring two of three rotated passes to agree removed 26% of false positives and cost 2 faces of recall. It stayed in the max-privacy pipeline."
+    },
+    {
+      "id": "fs.13",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v4a: precision retrain",
+      "setup": "COCO init, 9,000 images, 150 epochs planned, 1792 px",
+      "result": "F1 9.1",
+      "note": "Recall collapsed to 4.8% at precision 95.0. The mask head overfit: validation loss diverged from epoch 26, the run hit NaN at epoch 43 and died at 45. Background images made up 61% of the training set."
+    },
+    {
+      "id": "fs.14",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v4c, phase 1",
+      "setup": "COCO init, 9,000 images plus 30% background, lr 0.002",
+      "result": "F1 60.4 (P 91.8, R 45.0)",
+      "note": "Cutting the background share fixed the collapse and kept precision high, but recall at conf 0.35 was 45%. A model that misses more than half the frames is no use for privacy."
+    },
+    {
+      "id": "fs.15",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v4c, phase 2",
+      "setup": "Warm start from phase 1, 90 epochs, lr 0.0005",
+      "result": "F1 65.0, recall 51.0",
+      "note": "Longer training at a lower rate bought 6 points of recall. Still far below v3."
+    },
+    {
+      "id": "fs.16",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v4c, phase 3: the best v4",
+      "setup": "COCO init, 60 epochs, batch 4, lr 0.0001",
+      "result": "F1 75.2 at conf 0.20",
+      "note": "The best of five v4 variants, and still 3.3 points below v3. After five retrains aimed at precision, none had beaten the model I started with."
+    },
+    {
+      "id": "fs.17",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v4 warm-started from v3",
+      "setup": "60 epochs planned, 21 run",
+      "result": "F1 72.0",
+      "note": "I started from v3's own weights. The best checkpoint was epoch 1: every later epoch made the model worse, so I stopped at 21."
+    },
+    {
+      "id": "fs.18",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v4 as a second opinion on v3",
+      "setup": "v4 verifies each v3 detection",
+      "result": "F1 73.6",
+      "note": "Using v4 to confirm v3's detections scored below v3 alone. The two models make the same mistakes, so the second one adds no information."
+    },
+    {
+      "id": "fs.19",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "The check that ended v4",
+      "setup": "v3 with its confidence threshold raised to 0.72",
+      "result": "F1 72.4 (P 88.8, R 61.1)",
+      "note": "Raising one threshold on v3 gave slightly better numbers than v4c's high-precision operating point. v3 can also reach 85.9% recall, and v4c cannot pass 78.3% at any threshold. Five retrains had reproduced a slider I already had."
+    },
+    {
+      "id": "fs.20",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "Flood, then decide",
+      "setup": "v3 run class-agnostic at conf 0.01, then a classifier on each crop",
+      "result": "Flood recall 94.6%",
+      "note": "At a very low threshold v3 finds 94.6% of face-frames and covers 97.6% of faces. That set an upper bound for a two-step design: find every frame, then decide which ones hold a face."
+    },
+    {
+      "id": "fs.21",
+      "project": "frame-segmentation",
+      "verdict": "notshipped",
+      "title": "Which classifier decides",
+      "setup": "9,000 crops, split by image",
+      "result": "Cascade F1 81.0",
+      "note": "EfficientNet-B0 gave 78.1, CLIP 79.6, a DINOv2-L linear probe 81.0. Stacking two gave 80.4 and stacking three was worse than DINOv2 alone. This stayed an experiment; the single model shipped."
+    },
+    {
+      "id": "fs.22",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "Reusing the face detector's backbone as the classifier",
+      "setup": "YOLOv8m detection backbone plus a classification head",
+      "result": "About 60% accuracy",
+      "note": "At 256 px input the backbone's feature map is 8 × 8, too coarse to tell whether a small frame holds a face."
+    },
+    {
+      "id": "fs.23",
+      "project": "frame-segmentation",
+      "verdict": "shipped",
+      "title": "Off-the-shelf face detectors as a fallback",
+      "setup": "225 images, conf 0.10",
+      "result": "Face recall 54%, 68%, 85%",
+      "note": "SCRFD found 54% of the faces in framed photos, RetinaFace 68%, and a fine-tuned YOLO face model 85%. The fine-tuned one became the fallback."
+    },
+    {
+      "id": "fs.24",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "Tiling: the full negative result",
+      "setup": "7 strategies, native and sliced, 20% overlap, greedy merge",
+      "result": "F1 82.8 → 76.7",
+      "note": "I gave tiling a proper test with seven strategies. Standard SAHI dropped F1 from 82.8 to 76.7 and recall from 80.9 to 71.7. A 2 × 2 grid with no overlap scored 76.9. Every tiled variant was worse than one pass over the whole image."
+    },
+    {
+      "id": "fs.25",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "Full native resolution",
+      "setup": "No resize, capped at 4992 px",
+      "result": "F1 80.2",
+      "note": "Running at the photo's own resolution cut false positives from 125 to 114 and cut recall from 80.9 to 75.8. A net loss."
+    },
+    {
+      "id": "fs.26",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v5 at batch 2: the NaN",
+      "setup": "1792 px, batch 2, torch 2.10",
+      "result": "Val mAP50 0.402, then NaN",
+      "note": "Validation peaked at epoch 2, class loss climbed from 1.7 to 3.0, and the run hit NaN at epoch 9 and left a corrupted checkpoint. Dropping to 1536 px and doubling the batch fixed it."
+    },
+    {
+      "id": "fs.27",
+      "project": "frame-segmentation",
+      "verdict": "tie",
+      "title": "v6: warm start, growing to 2048 px",
+      "setup": "Init from v3, renewed 4K labels only, 1,720 images",
+      "result": "F1 78.2 (original labels), 80.9 (corrected)",
+      "note": "It matched v3 on the original labels and beat it slightly on the corrected ones, after four out-of-memory crashes. A tie with v3, so it did not replace it."
+    },
+    {
+      "id": "fs.28",
+      "project": "frame-segmentation",
+      "verdict": "shipped",
+      "title": "v7: fresh start from COCO weights",
+      "setup": "YOLO11m-seg, 3,532 images, 1792 px, lr 0.001",
+      "result": "F1 81.2 (original labels), 82.8 (corrected)",
+      "note": "Precision 79.9 and recall 82.6 on the original labels. An earlier attempt at lr 0.002 went NaN. Each epoch took about 8.5 minutes. This is the model in production."
+    },
+    {
+      "id": "fs.29",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "v7 stage 2: the polish that hurt",
+      "setup": "30 more epochs at lr 0.0002",
+      "result": "F1 80.7",
+      "note": "A final low-rate fine-tune. Recall dropped from 82.6 to 80.7, so I shipped the stage-1 checkpoint."
+    },
+    {
+      "id": "fs.30",
+      "project": "frame-segmentation",
+      "verdict": "notshipped",
+      "title": "RF-DETR segmentation",
+      "setup": "RF-DETR-Seg Large, 1344 px, effective batch 16, gradient checkpointing",
+      "result": "F1 83.8 at conf 0.50 (original labels)",
+      "note": "I had rejected this architecture earlier and was wrong. On small frames its mask AP was 28.4 against 18.8 for a YOLO11-XL, and it reached its best weights at epoch 5. It scored higher than v7 and stayed a research result: v7 is what runs in production."
+    },
+    {
+      "id": "fs.31",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "RF-DETR at 1792 px",
+      "setup": "Batch 1",
+      "result": "Seg mAP 0.447 at epoch 62",
+      "note": "The 1344 px run had reached 0.699 by epoch 5. At 1792 with batch 1 it was still at 0.447 after 62 epochs."
+    },
+    {
+      "id": "fs.32",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "Do the models miss different frames?",
+      "setup": "RF-DETR at 0.40, v3 at 0.35, v7 at 0.30",
+      "result": "Union recall 92.4% vs 86.4%",
+      "note": "v3 and v7 together catch 48 frames that RF-DETR misses. If a perfect judge picked the right detections, the three models combined would reach 92.4% recall against 86.4% for RF-DETR alone. That made fusion worth trying."
+    },
+    {
+      "id": "fs.33",
+      "project": "frame-segmentation",
+      "verdict": "notshipped",
+      "title": "Fusion with cross-checking",
+      "setup": "27 fusion rules swept on CPU from cached predictions",
+      "result": "F1 84.7 (corrected labels)",
+      "note": "The winning rule keeps RF-DETR's confident detections, plus borderline ones that a different model confirms. At the same recall it adds about 4 points of precision over RF-DETR alone. It runs three models, and it has not gone to production."
+    },
+    {
+      "id": "fs.34",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "Test-time augmentation",
+      "setup": "6 variants",
+      "result": "F1 79.7 with ±10° rotation (+1.2)",
+      "note": "Rotating by ±10° and keeping agreed detections added 1.2 points. Multi-scale lost 1.4. The rotation version costs about four times the inference time, so I left it out for now."
+    },
+    {
+      "id": "fs.35",
+      "project": "frame-segmentation",
+      "verdict": "finding",
+      "title": "Auditing the test labels",
+      "setup": "225-image test set",
+      "result": "794 → 860 labelled frames",
+      "note": "About 66 of the model's 'false positives' were framed drawings, paintings and pets that show a face and had not been labelled. After relabelling, v7's false positives fell from 165 to 125 and v3's from 181 to 143."
+    },
+    {
+      "id": "fs.36",
+      "project": "frame-segmentation",
+      "verdict": "killed",
+      "title": "The 'zero effect' that was a bug",
+      "setup": "Ultralytics 8.4.21, YOLOe stage",
+      "result": "Byte-identical output on 25 images",
+      "note": "Adding the YOLOe stage changed nothing at all, which was suspicious. The stage had never run: a bare except swallowed a crash caused by the wrong predictor class. I found three bugs. With them fixed, the stage added at most 2 frames, so I removed it."
+    },
+    {
+      "id": "fs.37",
+      "project": "frame-segmentation",
+      "verdict": "shipped",
+      "title": "ONNX export check",
+      "setup": "v7 PyTorch against ONNX on the same inputs",
+      "result": "Max difference 1.15e-2 (detections), 6.9e-5 (mask prototypes)",
+      "note": "Before delivery I compared the exported model's raw outputs with PyTorch's. Correlation was 1.0000. The file is 90 MB and runs at 1792 px."
+    },
+    {
+      "id": "fl.01",
+      "project": "fill-level",
+      "verdict": "killed",
+      "title": "Depth relative to the top of the bin",
+      "setup": "Model fill level as distance down from a ceiling reference",
+      "result": "Dropped",
+      "note": "Fill level is how far the waste sits below the rim, so I tried modelling depth against a top reference. I dropped it: the next branch removed 1,395 lines and added 160. It did narrow the search to reference-based ideas, and those lost too."
+    },
+    {
+      "id": "fl.02",
+      "project": "fill-level",
+      "verdict": "killed",
+      "title": "Subtracting a reference image of the empty bin",
+      "setup": "Subtract a known empty-bin depth map from each frame",
+      "result": "Worse on the comparison set",
+      "note": "The idea I liked most on paper: subtract the empty bin's depth map so only the waste is left. It performed poorly on the comparison set and lost to raw depth."
+    },
+    {
+      "id": "fl.03",
+      "project": "fill-level",
+      "verdict": "killed",
+      "title": "Separate preprocessing for night frames",
+      "setup": "4 variants, 1,518 lines added",
+      "result": "Did not beat the simple baseline",
+      "note": "Low-light frames behave differently, so I branched the preprocessing on lighting. Four variants and 1,518 lines, the largest branch in the project, did not beat plain letterboxing by enough to keep."
+    },
+    {
+      "id": "fl.04",
+      "project": "fill-level",
+      "verdict": "baseline",
+      "title": "Letterbox only",
+      "setup": "Depth Anything V3 (ONNX), 200 × 200 depth map flattened, XGBoost",
+      "result": "Validation MAE 2.41",
+      "note": "I stripped everything back to check whether plain letterboxing was already the best preprocessing. It was. Validation MAE 2.41, MSE 16.43, R² 0.988. These are validation figures; the grouped cross-validation error is 6.37 (fl.11)."
+    },
+    {
+      "id": "fl.05",
+      "project": "fill-level",
+      "verdict": "shipped",
+      "title": "Smaller depth map, different regressor",
+      "setup": "32 × 32 normalised depth, HistGradientBoosting, rounded output",
+      "result": "Validation MAE 2.41 → 1.85",
+      "note": "A flattened 200 × 200 depth map is a poor input for a regressor. Shrinking it to 32 × 32, 39 times fewer values, improved every validation metric: MAE 2.41 to 1.85, MSE 16.43 to 11.62, R² 0.988 to 0.9916. The 32 × 32 map is what the pipeline uses."
+    },
+    {
+      "id": "fl.06",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "Scoring the file the pipeline writes",
+      "setup": "Objective moved one stage later, to the JSON the pipeline emits",
+      "result": "MAE 15.64 → 7.79 on a labelled folder",
+      "note": "Better validation scores were not turning into better output, so I started scoring the result file the pipeline actually writes. On a labelled folder the error fell from 15.64 to 7.79. This chain was tuned on that folder, so I treat these as findings (see fl.09)."
+    },
+    {
+      "id": "fl.07",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "Smoothing over time",
+      "setup": "Same-camera smoothing across the timestamp sequence",
+      "result": "MAE 7.79 → 4.07 on the same folder",
+      "note": "A bin does not jump from 20% to 80% between two frames. The camera is fixed and the timestamps are in the filenames, so I smoothed each camera's sequence. Error on the labelled folder fell from 7.79 to 4.07."
+    },
+    {
+      "id": "fl.08",
+      "project": "fill-level",
+      "verdict": "notshipped",
+      "title": "Calibrating against labelled neighbours",
+      "setup": "Calibrate each frame against labelled frames from the same camera with neighbouring timestamps",
+      "result": "MAE 4.07 → 2.14 on the same folder",
+      "note": "The whole chain took the error on that folder from 18.57 to 2.14, an 88.5% drop. It depends on labelled frames from the same camera with neighbouring timestamps, so it is not an image-only prediction. I kept it out of production and I don't quote 2.14 as the model's accuracy."
+    },
+    {
+      "id": "fl.09",
+      "project": "fill-level",
+      "verdict": "notshipped",
+      "title": "The best number, removed",
+      "setup": "Unrestricted regressor and post-processing",
+      "result": "MAE 1.79 on the same folder",
+      "note": "The lowest error the project ever produced, 1.786. I took it out of the pipeline. The gain leans on labelled frames from the same camera, so it is not an image-only prediction, and I could not say how much of it was skill and how much was label leakage. Production went back to the image-only path."
+    },
+    {
+      "id": "fl.10",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "A lock around the shared GPU",
+      "setup": "CUDA lock around keypoint inference on a shared GPU",
+      "result": "Stability fixed",
+      "note": "Concurrent jobs on the shared GPU were corrupting keypoint inference, and a lock fixed it. The smoke test afterwards reported R² of −17.13 on a set of 1 to 2 images. I flagged that in my notes as saying nothing about model quality."
+    },
+    {
+      "id": "fl.11",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "Grouped cross-validation, image only",
+      "setup": "5 folds grouped by capture, 3 repeats, HistGradientBoosting on the 32 × 32 depth map",
+      "result": "MAE 6.37 (Site A), 8.00 (Site B)",
+      "note": "Frames from one capture never sit in two folds. Site A: MAE 6.37 ±0.12, 80.6% within ±10 points, R² 0.916, on 547 crops from 253 captures. Site B: 8.00 ±0.15, 73%, R² 0.863, on 300 crops. These are the numbers I quote."
+    },
+    {
+      "id": "fl.12",
+      "project": "fill-level",
+      "verdict": "killed",
+      "title": "Marigold V2 against Depth Anything V3",
+      "setup": "Same crops, same regressor, grouped 5-fold CV",
+      "result": "MAE 11.17 vs 6.37 (Site A), 11.49 vs 8.00 (Site B)",
+      "note": "Marigold's depth maps look sharper, so I tested it as a replacement. It was worse on both sites. The paired difference was +4.79 points [+3.38, +5.94] on Site A and +3.48 [+2.33, +4.64] on Site B. I kept Depth Anything V3."
+    },
+    {
+      "id": "fl.13",
+      "project": "fill-level",
+      "verdict": "killed",
+      "title": "Adding Marigold's depth or edges to DA3",
+      "setup": "Marigold features combined with the DA3 depth map",
+      "result": "No gain",
+      "note": "If Marigold could not replace the depth model, maybe it could help it. Neither its depth map nor its edge map improved accuracy when combined with DA3. It would also have added about 2 seconds per crop and a 40 GB model."
+    },
+    {
+      "id": "fl.14",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "Does 8-bit depth lose anything?",
+      "setup": "Depth maps stored as uint8 against full precision",
+      "result": "At most 0.12 MAE difference",
+      "note": "I checked whether storing depth maps as 8-bit images changed the result. The difference was at most 0.12 points of MAE."
+    },
+    {
+      "id": "fl.15",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "XGBoost against HistGradientBoosting",
+      "setup": "XGBoost with 200 trees vs HGB, same grouped CV",
+      "result": "MAE 6.17 vs 6.37 (Site A), 7.54 vs 8.00 (Site B)",
+      "note": "XGBoost with 200 trees was slightly ahead on both sites: 6.17 against 6.37 and 7.54 against 8.00. Production uses XGBoost."
+    },
+    {
+      "id": "fl.16",
+      "project": "fill-level",
+      "verdict": "finding",
+      "title": "Reproducing the result on another machine",
+      "setup": "Re-run on an RTX 3090, 14-image holdout",
+      "result": "14 of 14 predictions identical",
+      "note": "In September I re-ran the pipeline on a different machine. All 14 holdout predictions matched the original Colab run exactly: MAE 13.43, 79% within ±10 points. A 14-image holdout is tiny, so I read this as a reproducibility check."
+    },
+    {
+      "id": "kp.01",
+      "project": "keypoints",
+      "verdict": "killed",
+      "title": "Flip augmentation with no swap indices",
+      "setup": "Horizontal flip p = 0.5, flip indices left as identity",
+      "result": "Constant predictions",
+      "note": "All four legacy configs flipped the image and left the corner labels where they were. The model collapsed: on the deployed ONNX the first corner's x only moved between 658 and 694 pixels across completely different scenes. It had shipped before anyone noticed."
+    },
+    {
+      "id": "kp.02",
+      "project": "keypoints",
+      "verdict": "killed",
+      "title": "Matching the aspect ratio at 896 × 504",
+      "setup": "Input 896 × 504 to match the 16:9 source",
+      "result": "Training crashed",
+      "note": "The 800 × 608 input distorts a 16:9 frame, so I tried 896 × 504. HRNet needs both sides divisible by 32, and 504 is not. The run crashed."
+    },
+    {
+      "id": "kp.03",
+      "project": "keypoints",
+      "verdict": "finding",
+      "title": "1024 × 576 input",
+      "setup": "Heatmap 256 × 144, 200 epochs, 460 raw + 460 augmented images",
+      "result": "Validation AP 1.000 at epoch 70",
+      "note": "16:9 with both sides divisible by 32. It trained more stably than the other sizes, with its best checkpoint at epoch 70 where others peaked between 5 and 15, and a final training loss of 3.07e-6. Validation and test pointed at the same split, so this is a validation number and I don't present it as held-out. The model in the pipeline uses 800 × 608."
+    },
+    {
+      "id": "kp.04",
+      "project": "keypoints",
+      "verdict": "finding",
+      "title": "Input-size sweep",
+      "setup": "768 × 384, 800 × 608, 896 × 448, 1024 × 512",
+      "result": "Input size was not the problem",
+      "note": "I assumed accuracy was limited by aspect-ratio distortion and swept four input sizes. The real issue was how the crop is made: the pose pipeline centres a tight warped crop on the bounding box, which cuts off context around the corners. That policy suits human pose. A bin is rigid."
+    },
+    {
+      "id": "kp.05",
+      "project": "keypoints",
+      "verdict": "killed",
+      "title": "CoarseDropout on a small synthetic set",
+      "setup": "p = 0.35, 1 to 3 holes, 3 to 12% of the image side",
+      "result": "Dropped",
+      "note": "A black box can land on a corner while the label still says it is visible. With 460 training samples, 79% of them synthetic, the noise outweighed any regularisation. Black rectangles also look nothing like CCTV."
+    },
+    {
+      "id": "kp.06",
+      "project": "keypoints",
+      "verdict": "shipped",
+      "title": "A fixed tree of augmentations",
+      "setup": "30% no change, 70% one of six fixed pairs of transforms",
+      "result": "Replaced 13 independent transforms",
+      "note": "Thirteen independently sampled transforms sometimes fired five at once and produced images that look like nothing real. I replaced them with a tree that applies at most two compatible ones, such as blur plus JPEG or gamma plus JPEG. I singled out JPEG compression as the most useful, because real CCTV always goes through a codec."
+    },
+    {
+      "id": "kp.07",
+      "project": "keypoints",
+      "verdict": "killed",
+      "title": "RandomHalfBody: an augmentation that never ran",
+      "setup": "4 keypoints, all marked as upper body",
+      "result": "Never executed",
+      "note": "Inherited from a human-pose config. It needs 11 keypoints in total and 8 in a half to trigger, and this model has 4. It had been configured, committed and carried across four client configs without running once. I removed it."
+    },
+    {
+      "id": "kp.08",
+      "project": "keypoints",
+      "verdict": "finding",
+      "title": "April model on a new camera",
+      "setup": "April checkpoint on the new camera's set (285 training, 15 validation images), no fine-tuning",
+      "result": "AP 0.010 (AP@0.5 0.104)",
+      "note": "A model trained on other camera fleets scored AP 0.010 on a camera it had never seen. This is the number that explains why the pipeline has one model per fleet."
+    },
+    {
+      "id": "kp.09",
+      "project": "keypoints",
+      "verdict": "finding",
+      "title": "Fine-tune on the new camera",
+      "setup": "20 epochs on an RTX 3090, 285 training images",
+      "result": "AP 1.000 on 15 validation images",
+      "note": "A fresh 20-epoch fine-tune on that camera's data brought AP back to 1.000. With 15 validation images, that means every corner was within tolerance on those 15."
+    },
+    {
+      "id": "an.01",
+      "project": "annotation",
+      "verdict": "shipped",
+      "title": "Counting larvae without calling the model per larva",
+      "setup": "The vision-language model finds the dish once; contours find the larvae",
+      "result": "10,002 polygons on 12 images",
+      "note": "The model is called once per image, to find the petri dish. Contour extraction inside the dish does the rest: 10,002 larva polygons across 12 images, up to 1,761 in a single dish."
+    },
+    {
+      "id": "an.02",
+      "project": "annotation",
+      "verdict": "shipped",
+      "title": "Cache the model pass, then filter",
+      "setup": "Expensive model pass cached to JSON; filtering runs from the cache",
+      "result": "30+ filter reruns without the model",
+      "note": "I saved the model's raw output to JSON and ran the filtering as a separate, instant step. That let me re-run the filters more than 30 times without calling the model again. It was the biggest time saving in the project."
+    },
+    {
+      "id": "an.03",
+      "project": "annotation",
+      "verdict": "shipped",
+      "title": "Person anchoring and a skin-tone gate",
+      "setup": "A face box must sit inside a detected person and contain at least 12% skin-coloured pixels (YCrCb)",
+      "result": "81 boxes kept",
+      "note": "On 20 to 60 pixel CCTV faces the detector boxed anything face-shaped: a poster of masked faces, staff photos, monitors, the office printer. The two gates rejected all of them. The 14 to 67 split between mask and no-mask is a fact about that room."
+    },
+    {
+      "id": "an.04",
+      "project": "annotation",
+      "verdict": "shipped",
+      "title": "Shrinking the dish outline inward",
+      "setup": "Segment the dish, erode the region, then extract contours",
+      "result": "Rim artefacts removed",
+      "note": "The bright glass rim of the dish read as hundreds of small bright objects. Eroding the region inward removed the ring. Instances are then filtered by area to reject dust and clumps. Touching larvae sometimes merge, so counts are a lower bound where the dish is most crowded."
+    },
+    {
+      "id": "rg.01",
+      "project": "rag-agent",
+      "verdict": "shipped",
+      "title": "Router with two modes",
+      "setup": "Native tool-use API, falling back to a JSON classifier",
+      "result": "10 of 10 on a 10-query benchmark",
+      "note": "Tool use with Kimi K2.5 through Ollama worked well but was not confirmed across all quantisations, so I built both paths from the start with automatic fallback. On a 10-query benchmark with a hand-written expected tool per query, it chose correctly every time."
+    },
+    {
+      "id": "rg.02",
+      "project": "rag-agent",
+      "verdict": "shipped",
+      "title": "Fail at startup",
+      "setup": "Check that Ollama is reachable and both models are pulled; exit with code 1 otherwise",
+      "result": "Typed error at boot",
+      "note": "If Ollama is stopped, the service fails immediately at startup with a typed error. Before this it would hang."
+    },
+    {
+      "id": "rg.03",
+      "project": "rag-agent",
+      "verdict": "shipped",
+      "title": "Circuit breaker on the search backend",
+      "setup": "Threshold 5, recovery 60 s, closed / open / half-open",
+      "result": "Sixth call fails with no upstream request",
+      "note": "I tested it directly: five consecutive failures open the circuit, and the sixth call fails at once without contacting the search engine. Any exception that reaches the handler becomes a clean error event."
+    },
+    {
+      "id": "rg.04",
+      "project": "rag-agent",
+      "verdict": "shipped",
+      "title": "Everything local",
+      "setup": "Ollama + ChromaDB + self-hosted SearXNG, 24 GB of GPU memory",
+      "result": "Direct replies in under 2 s, no API bill",
+      "note": "Nothing leaves the machine and nothing is billed per call. It replaced an assistant that queried its knowledge base on every message, including 'hello', and returned made-up links."
+    },
+    {
+      "id": "au.01",
+      "project": "automation",
+      "verdict": "shipped",
+      "title": "Skipping the SEO branch",
+      "setup": "Switch node with a 7-item exclusion set",
+      "result": "Paid call skipped for 7 content types",
+      "note": "Social posts, emails and newsletters don't need keyword research. A switch sends them past the whole SEO branch, so there is no keyword extraction and no paid keyword-research call for those types."
+    },
+    {
+      "id": "au.02",
+      "project": "automation",
+      "verdict": "shipped",
+      "title": "Keyword filter that never returns empty",
+      "setup": "Prefer medium and high competition; fall back to low",
+      "result": "Never an empty list",
+      "note": "If the preferred bucket is empty, the filter returns the lower one. The step after it always has something to work with."
+    },
+    {
+      "id": "au.03",
+      "project": "automation",
+      "verdict": "finding",
+      "title": "The systemd restart loop",
+      "setup": "A forced manual run against a user service with Restart=always",
+      "result": "Two processes killing each other",
+      "note": "The manual run killed the service's process on the shared port. systemd restarted it at once, which killed the manual run. The fix was one line: stop the user service first."
+    },
+    {
+      "id": "au.04",
+      "project": "automation",
+      "verdict": "shipped",
+      "title": "Three n8n workflows to ten Python modules",
+      "setup": "3 linked workflows rewritten as 10 modules in 5 days",
+      "result": "0 duplicate sends",
+      "note": "The rewrite normalised field access across two systems of record and kept completion flags aligned with the original. Stopping duplicate live emails was a real near-miss during the migration."
+    },
+    {
+      "id": "au.05",
+      "project": "automation",
+      "verdict": "shipped",
+      "title": "Validation that can be retried safely",
+      "setup": "5 stages, attempts capped at 4, permanent-failure tagging",
+      "result": "Full audit trail",
+      "note": "Attempts are capped, updates are idempotent, permanent failures are flagged, and every step is recorded in the system of record. Validators sort each item into valid, invalid, redeemed or unknown. Unknown is a real state and is kept as one."
+    },
+    {
+      "id": "ch.01",
+      "project": "car-health",
+      "verdict": "replaced",
+      "title": "Thesis: damage model",
+      "setup": "YOLOv8-seg, 120 epochs, CarDD + Stanford Cars",
+      "result": "mAP@50 84.3%",
+      "note": "The thesis's own figure, from its own training run and evaluation, which I have not re-run: mAP@50 84.3%, precision 82.1, recall 80.2, 42 ms per image. Six damage classes that overlap in pixel space."
+    },
+    {
+      "id": "ch.02",
+      "project": "car-health",
+      "verdict": "replaced",
+      "title": "Thesis: parts model",
+      "setup": "YOLOv8-seg, 54 epochs, 23 part classes",
+      "result": "mAP@50 87.6%",
+      "note": "Also the thesis's own figure: precision 89.4, recall 86.7, 38 ms per image. Not comparable with the rebuild's test numbers (ch.05, ch.06)."
+    },
+    {
+      "id": "ch.03",
+      "project": "car-health",
+      "verdict": "replaced",
+      "title": "Thesis: assigning damage to parts and scoring",
+      "setup": "Overlap between damage and part polygons, weighted severity",
+      "result": "Example score 7.12 out of 10",
+      "note": "Severity weights were scratch 1, dent 2, broken 3, and part weights were bumper 1, door 2, windshield 3, normalised to a 0 to 10 rating. The thesis fused this with an engine classification from OBD-II data into one report. The rebuild uses a different formula."
+    },
+    {
+      "id": "ch.04",
+      "project": "car-health",
+      "verdict": "replaced",
+      "title": "Rebuild: damage model v1",
+      "setup": "YOLOv8m-seg at 640 px on CarDD",
+      "result": "Test mask mAP50 0.751",
+      "note": "The first model of the 2026 rebuild. Replaced by a larger model at a higher resolution (ch.05)."
+    },
+    {
+      "id": "ch.05",
+      "project": "car-health",
+      "verdict": "shipped",
+      "title": "Rebuild: damage model v2",
+      "setup": "YOLO11l-seg at 1024 px on CarDD, about 4,000 images, 6 classes",
+      "result": "Test mask mAP50 0.792",
+      "note": "Against v1, dent went from 0.60 to 0.68, scratch from 0.61 to 0.68 and crack from 0.55 to 0.60. Glass shatter is at 0.98, lamp broken 0.91, tire flat 0.90. This is the model the app runs."
+    },
+    {
+      "id": "ch.06",
+      "project": "car-health",
+      "verdict": "shipped",
+      "title": "Rebuild: parts model",
+      "setup": "YOLOv8m-seg at 640 px on carparts-seg, about 3,800 images, 23 classes",
+      "result": "Test mask mAP50 0.754",
+      "note": "23 part classes, aware of viewpoint and of left and right. This is the parts model the app runs."
+    },
+    {
+      "id": "ch.07",
+      "project": "car-health",
+      "verdict": "killed",
+      "title": "A run focused on cracks",
+      "setup": "Crack-focused training run",
+      "result": "Stopped after 2 epochs",
+      "note": "I stopped it after two epochs and it is not usable. Crack is still the weakest class at 0.60."
+    },
+    {
+      "id": "lp.01",
+      "project": "licence-plates",
+      "verdict": "baseline",
+      "title": "The detector as deployed",
+      "setup": "YOLOv8m at 640 px (no imgsz argument), 82 test images, 114 plates",
+      "result": "F1 0.735, 39 plates missed",
+      "note": "Precision 0.833, recall 0.658. It was deployed without an input-size argument, so it ran at 640 pixels and the median plate shrank to about 19 pixels."
+    },
+    {
+      "id": "lp.02",
+      "project": "licence-plates",
+      "verdict": "finding",
+      "title": "The same detector at 1792 px",
+      "setup": "Same weights, input size 1792",
+      "result": "F1 0.955, 8 plates missed",
+      "note": "Precision 0.981, recall 0.930. Changing one argument, with no training, recovered 31 of the 39 missed plates. This was the largest single gain in the project."
+    },
+    {
+      "id": "lp.03",
+      "project": "licence-plates",
+      "verdict": "tie",
+      "title": "YOLO11m segmentation",
+      "setup": "YOLO11m-seg at 1792 px",
+      "result": "F1 0.964, 7 plates missed",
+      "note": "Precision 0.991, recall 0.939. Three more misses than the corner model (lp.05), which is inside the ±4 point interval at this sample size. The corner model is the one I delivered."
+    },
+    {
+      "id": "lp.04",
+      "project": "licence-plates",
+      "verdict": "tie",
+      "title": "Segmentation plus a vehicle gate",
+      "setup": "YOLO11m-seg at 1792 px plus a vehicle gate at 960 px",
+      "result": "F1 0.968, 7 plates missed",
+      "note": "Adding a vehicle gate took precision to 1.000 with recall unchanged at 0.939. Same 7 misses as the segmentation model alone."
+    },
+    {
+      "id": "lp.05",
+      "project": "licence-plates",
+      "verdict": "shipped",
+      "title": "Four corners per plate",
+      "setup": "YOLO11x-pose at 1792 px, each plate as four ordered corner points",
+      "result": "F1 0.978, 4 plates missed",
+      "note": "Precision 0.991, recall 0.965. This is the delivered model. Thresholds were chosen on the validation set and the test set was scored once."
+    },
+    {
+      "id": "lp.06",
+      "project": "licence-plates",
+      "verdict": "shipped",
+      "title": "Growing the blur region",
+      "setup": "Dilate the blur region by 8 px",
+      "result": "Full coverage 0.691 → 0.982",
+      "note": "Detection F1 does not say whether the blur covers the whole plate, so I measured that separately: 69.1% of plates were fully covered. Growing the region by 8 pixels raised it to 98.2%."
+    },
+    {
+      "id": "lp.07",
+      "project": "licence-plates",
+      "verdict": "killed",
+      "title": "Mask ratio 4",
+      "setup": "Segmentation training with mask_ratio 4 against 2",
+      "result": "13 px training targets against 27 px",
+      "note": "Mask ratio 4 left small plates with 13-pixel training targets. I switched to ratio 2, which gives 27-pixel targets, and that setting is the one that shipped."
+    },
+    {
+      "id": "lp.08",
+      "project": "licence-plates",
+      "verdict": "finding",
+      "title": "Leakage scan with CLIP",
+      "setup": "CLIP similarity between every test and training image",
+      "result": "22 of 82 test images had a same-property match",
+      "note": "Re-scoring on the 60 clean images raised every model's score, including the baseline that was never trained on this data, so the overlap had not inflated my results. My first threshold, 0.90, was mis-calibrated. I validated 0.95 by eye."
+    },
+    {
+      "id": "lp.09",
+      "project": "licence-plates",
+      "verdict": "finding",
+      "title": "The test labels moved five times",
+      "setup": "Five revisions of the test ground truth",
+      "result": "114 → 110 → 119 → 110 → 114 plates",
+      "note": "Each revision moved F1 by up to 3 points. The scoring script now refuses to run against a superseded label version."
+    },
+    {
+      "id": "lp.10",
+      "project": "licence-plates",
+      "verdict": "killed",
+      "title": "Fusing several models",
+      "setup": "Multi-model fusion",
+      "result": "F1 down 3 to 9 points",
+      "note": "Combining detectors lost between 3 and 9 points of F1 against the single model."
+    },
+    {
+      "id": "lp.11",
+      "project": "licence-plates",
+      "verdict": "killed",
+      "title": "Cropping each vehicle first",
+      "setup": "Detect vehicles, then look for the plate inside each crop",
+      "result": "F1 down 4 to 11 points",
+      "note": "A two-step cascade lost between 4 and 11 points of F1 against running the plate model on the whole image."
+    },
+    {
+      "id": "lp.12",
+      "project": "licence-plates",
+      "verdict": "killed",
+      "title": "Higher resolution, tiling and contrast equalisation",
+      "setup": "Inference above 1792 px, SAHI tiling, CLAHE",
+      "result": "All worse",
+      "note": "Three separate attempts and three negative results. The report I wrote records them as worse without per-variant figures, so I don't quote numbers here."
+    },
+    {
+      "id": "lp.13",
+      "project": "licence-plates",
+      "verdict": "killed",
+      "title": "A larger validation set",
+      "setup": "More images moved into validation",
+      "result": "F1 down 3.5 points",
+      "note": "Enlarging the validation set cost 3.5 points of F1, so I reverted it."
+    },
+    {
+      "id": "lp.14",
+      "project": "licence-plates",
+      "verdict": "baseline",
+      "title": "Zero-shot baseline: a vision-language model plus SAM",
+      "setup": "10 images, 11 plates, match at IoU ≥ 0.3, no training",
+      "result": "Two-stage: 7 of 11 found",
+      "note": "Single-stage: 2 found, 5 false positives, 9 missed. A plate is about 35 pixels after the model's internal downscale. Finding each vehicle first and cropping at full resolution: 7 found, 2 false positives, 4 missed, at about 35 seconds per image. Good enough for pre-labelling."
+    },
+    {
+      "id": "cd.01",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "Judging on detection F1",
+      "setup": "Detection F1 with greedy 1:1 matching against point-classification AUC",
+      "result": "AUC 0.906 vs 0.903 gave F1 0.615 vs 0.090",
+      "note": "Two configurations almost tied on AUC and differed sevenfold on detection F1. AUC put configurations in the wrong order four separate times. After that, every decision in the project was gated on detection F1."
+    },
+    {
+      "id": "cd.02",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "How many clicks",
+      "setup": "Pea field, 5 to 80 clicks",
+      "result": "F1 0.844 at 5 clicks, 0.748 at 80",
+      "note": "F1 by click count: 5 gave 0.844, 10 gave 0.836, 20 gave 0.823, 40 gave 0.799, 80 gave 0.748. About five clicks is the knee, and adding more made it worse."
+    },
+    {
+      "id": "cd.03",
+      "project": "click-to-detect",
+      "verdict": "killed",
+      "title": "Compressing the feature cache with PCA",
+      "setup": "PCA to 64 dimensions on the dense feature cache",
+      "result": "AUC 0.948 → 0.817",
+      "note": "PCA to 64 dimensions cost 0.131 of AUC. Quantising the same cache to int8 cost nothing."
+    },
+    {
+      "id": "cd.04",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "The accurate engine at 4× on Poa",
+      "setup": "Patch engine at 4× scale against the dense engine, 1536 × 1536 crop",
+      "result": "F1 0.707 vs 0.607, 119.4 s vs 3.9 s",
+      "note": "On the small weeds the patch engine at 4× scale gains 0.10 F1 and takes 30 times as long. Both numbers go in the report together."
+    },
+    {
+      "id": "cd.05",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "3 clicks with CNN features against 100 with classical features",
+      "setup": "Point classification AUC",
+      "result": "0.849 vs 0.813",
+      "note": "Three clicks on CNN features beat 100 clicks on classical image features. That is about 30 times fewer clicks for a better result."
+    },
+    {
+      "id": "cd.06",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "GPU execution provider",
+      "setup": "ONNX Runtime CUDA provider against CPU",
+      "result": "0.094 → 1.552 megapixels per second",
+      "note": "16.5 times faster on the same model. The app I shipped is the CPU version."
+    },
+    {
+      "id": "cd.07",
+      "project": "click-to-detect",
+      "verdict": "shipped",
+      "title": "Dense engine backbone",
+      "setup": "ShuffleNetV2 x0.5 (1.4 MB) against RepViT",
+      "result": "The smaller model won",
+      "note": "RepViT is the stronger ImageNet model, at about 80% against 60%, and it lost. The 1.4 MB ShuffleNetV2 covers a 1,040-megapixel field in 1.5 to 2 minutes and is the dense engine in the app."
+    },
+    {
+      "id": "cd.08",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "Would a better backbone help?",
+      "setup": "Backbone change against a resolution change",
+      "result": "+0.069 F1 against +0.455",
+      "note": "In the one test I ran, a better backbone was worth +0.069 F1 where resolution was worth +0.455. Under a stricter protocol the backbone gain became −0.015. No farm-specific backbone has been trained."
+    },
+    {
+      "id": "cd.09",
+      "project": "click-to-detect",
+      "verdict": "finding",
+      "title": "The stride rule",
+      "setup": "Stride ≈ median nearest-neighbour spacing ÷ 3",
+      "result": "Predicted every result on three datasets",
+      "note": "Poa weeds sit 19 pixels apart and need cells of 6 pixels or less. Pea seedlings sit 54 pixels apart and are fine at 16. The rule predicted the outcome on all three datasets I tested."
+    },
+    {
+      "id": "pd.01",
+      "project": "proposal-detector",
+      "verdict": "killed",
+      "title": "ShuffleNetV2 features with a ridge classifier",
+      "setup": "Frozen features, ridge classifier",
+      "result": "Macro F1 0.7112 (gate 0.90)",
+      "note": "The cheapest route. It missed the gate by 0.19, and it was still the best of the three descriptor routes."
+    },
+    {
+      "id": "pd.02",
+      "project": "proposal-detector",
+      "verdict": "killed",
+      "title": "DINOv3 ViT-S descriptors",
+      "setup": "Frozen DINOv3 ViT-S descriptors",
+      "result": "Macro F1 0.6907 (gate 0.90)",
+      "note": "A much larger foundation model scored below the 1.4 MB ShuffleNetV2."
+    },
+    {
+      "id": "pd.03",
+      "project": "proposal-detector",
+      "verdict": "killed",
+      "title": "OWLv2",
+      "setup": "OWLv2 as region classifier and as proposer",
+      "result": "ROI macro F1 0.6623, proposal recall 0.6397",
+      "note": "Below the gate on both counts, and below ShuffleNetV2 as well."
+    },
+    {
+      "id": "pd.04",
+      "project": "proposal-detector",
+      "verdict": "killed",
+      "title": "SAM2 box to mask",
+      "setup": "SAM2 prompted with boxes",
+      "result": "Mean IoU 0.5633 (gate 0.80)",
+      "note": "Turning proposal boxes into masks with SAM2 reached a mean IoU of 0.5633 against a gate of 0.80."
+    },
+    {
+      "id": "pd.05",
+      "project": "proposal-detector",
+      "verdict": "finding",
+      "title": "Choosing the proposer",
+      "setup": "Calibration recall for five candidates",
+      "result": "FCOS R50-FPN at 4 epochs: 63.3%",
+      "note": "MobileNetV3 Faster R-CNN 57.0%, ResNet50 Faster R-CNN 62.0%, FCOS at 4 epochs 63.3%, FCOS at 12 epochs 60.2%, a SAM2 grid 59.4% at 14.9 seconds per image. I selected the 4-epoch FCOS and evaluated it on the sealed set once."
+    },
+    {
+      "id": "pd.06",
+      "project": "proposal-detector",
+      "verdict": "notshipped",
+      "title": "Sealed evaluation",
+      "setup": "25 held-out datasets, 49 images, 1,649 objects, 1,024 proposals per image",
+      "result": "Recall 78.41% (gate 98%)",
+      "note": "The 95% interval is 68.81 to 87.24%. Recall on tiny objects was 68.04%. It passed 0 of 6 production gates, so it is packaged for shadow use only. A second training run reproduced the losses and the checkpoint hash exactly."
+    },
+    {
+      "id": "sc.01",
+      "project": "seedling-count",
+      "verdict": "shipped",
+      "title": "Vegetation index and watershed",
+      "setup": "Excess-green index threshold 0.09, morphology, connected components, watershed split above 1.8× the median area",
+      "result": "23,005 plants in 14.0 s",
+      "note": "No training. The whole 10,579 × 17,166 pixel map ran in 14.0 seconds on a CPU. The delivered report has no accuracy figure against a hand count."
+    },
+    {
+      "id": "ov.01",
+      "project": "lambda-detector",
+      "verdict": "finding",
+      "title": "Base against large OWLv2 on CPU",
+      "setup": "Same prompts, CPU, per-call time",
+      "result": "5.6 s vs 27 s",
+      "note": "The base model is about five times faster with similar detections, which made it the sensible default."
+    },
+    {
+      "id": "ov.02",
+      "project": "lambda-detector",
+      "verdict": "finding",
+      "title": "Why the large model was so slow",
+      "setup": "Handler builds a new detector on every call",
+      "result": "1.7 GB of weights reloaded per call",
+      "note": "The handler creates a fresh detector for each invocation, so the large model reloads 1.7 GB of weights every time."
+    }
+  ]
+}

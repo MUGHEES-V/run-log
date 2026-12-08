@@ -1,0 +1,17 @@
+{
+  "name": "run-log",
+  "version": "0.1.0",
+  "description": "Keep a log of experiments with a verdict on every run, and turn it into one page.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Muhammad Mughees Ul Haq",
+  "homepage": "https://mughees-v.github.io/run-log/",
+  "repository": { "type": "git", "url": "git+https://github.com/MUGHEES-V/run-log.git" },
+  "bin": { "runlog": "runlog.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "docs": "node runlog.mjs build examples/portfolio/runs.json --out docs"
+  }
+}
